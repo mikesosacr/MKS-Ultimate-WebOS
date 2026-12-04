@@ -303,7 +303,8 @@ impl FileSystemManager {
             use std::process::Command;
 
             let source = format!("//{server}/{share}");
-            let mut args = vec!["-t", "cifs", source.as_str(), mount_point];
+            let mut args: Vec<String> =
+                vec!["-t".to_string(), "cifs".to_string(), source, mount_point.to_string()];
 
             let mut options = vec!["rw".to_string(), "vers=3.0".to_string()];
             if let Some(user) = username {
