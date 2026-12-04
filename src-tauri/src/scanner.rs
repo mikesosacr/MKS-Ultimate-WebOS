@@ -1322,7 +1322,7 @@ impl ToolScanner {
         #[cfg(target_os = "linux")]
         {
             // Try to detect distro
-            if Path::new("/etc/os-release").exists() {
+            if std::path::Path::new("/etc/os-release").exists() {
                 if let Ok(content) = std::fs::read_to_string("/etc/os-release") {
                     if content.contains("ubuntu") || content.contains("debian") {
                         return "ubuntu".to_string();
