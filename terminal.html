@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Terminal MKS — PTY Real</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      --accent: #0078d4;
+      --accent-soft: rgba(0, 120, 212, 0.22);
+      --accent-glow: rgba(56, 189, 248, 0.55);
+      --glass-bg: rgba(17, 24, 39, 0.95);
+      --glass-border: rgba(148, 197, 255, 0.28);
+      --text-main: #e2e8f0;
+      --text-muted: #94a3b8;
+      --surface-subtle: rgba(255, 255, 255, 0.05);
+      --surface-hover: rgba(255, 255, 255, 0.10);
+      --border-subtle: rgba(255, 255, 255, 0.12);
+    }
+    
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; font-family: 'Inter', system-ui, sans-serif; color: var(--text-main); background: #070b14; }
+    
+    .glass { background: var(--glass-bg); backdrop-filter: blur(24px) saturate(165%); border: 1px solid var(--glass-border); }
+    
+    #terminal-container { position: fixed; top: 0; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; }
+    #terminal-header { height: 38px; border-bottom: 1px solid var(--border-subtle); background: linear-gradient(180deg, rgba(255,255,255,0.08), rgba(0,0,0,0.1)); display: flex; items-center; justify-content: space-between; padding: 0 12px; }
+    #terminal-body { flex: 1; overflow: hidden; position: relative; }
+    
+    .tab-btn { transition: all 0.14s ease; }
+    .tab-btn:hover { background: var(--surface-hover); }
+    .tab-btn.active { background: var(--accent-soft); border-bottom: 2px solid var(--accent); }
+    
+    .xterm { height: 100%; }
+    .xterm-viewport { background: #070b14 !important; }
+    .xterm-screen { background: #070b14 !important; }
+    .xterm-cursor { background: #38bdf8 !important; }
+    .xterm-selection { background: rgba(56, 189, 248, 0.3) !important; }
+    
+    ::-webkit-scrollbar { width: 8px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148,163,184,0.4); border-radius: 4px; border: 2px solid transparent; background-clip: content-box; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(148,163,184,0.7); }
+    * { scrollbar-width: thin; scrollbar-color: rgba(148,163,184,0.4) transparent; }
+    
+    @keyframes slideUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .animate-in { animation: slideUp 0.16s ease-out; }
+    @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+    .cursor-blink { animation: blink 1s infinite; }
+  </style>
+</head>
+<body>
+  <div id="terminal-container">
+    <!-- Header -->
+    <div id="terminal-header" class="glass">
+      <div class="flex items-center gap-2">
+        <div class="w-8 h-8 rounded-lg flex items-center justify-center text-white font-bold text-xs" style="background: var(--accent);">></div>
+        <span class="text-sm font-medium">Terminal MKS</span>
+        <span id="session-info" class="text-[11px] px-2 py-0.5 rounded bg-white/5">PTY: bash</span>
+      </div>
+      <div class="flex items-center gap-1">
+        <button id="btn-new-tab" class="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-white/10 transition" title="Nueva pestaña (Ctrl+Shift+T)">+</button>
+        <button id="btn-split-h" class="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-white/10 transition" title="Dividir horizontal">⬌</button>
+        <button id="btn-split-v" class="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-white/10 transition" title="Dividir vertical">⬍</button>
+        <div class="w-px h-6 mx-2 bg-white/10"></div>
+        <button id="btn-clear" class="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-white/10 transition" title="Limpiar (Ctrl+L)">🗑</button>
+        <button id="btn-copy" class="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-white/10 transition" title="Copiar selección (Ctrl+Shift+C)">📋</button>
+        <button id="btn-paste" class="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-white/10 transition" title="Pegar (Ctrl+Shift+V)">📄</button>
+        <div class="w-px h-6 mx-2 bg-white/10"></div>
+        <button id="btn-minimize" class="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-white/10 transition" title="Minimizar">─</button>
+        <button id="btn-maximize" class="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-white/10 transition" title="Maximizar">□</button>
+        <button id="btn-close" class="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-red-500/20 text-red-400 transition" title="Cerrar">✕</button>
+      </div>
+    </div>
+
+    <!-- Terminal Tabs -->
+    <div id="tab-bar" class="flex items-end gap-1 px-2 border-b" style="border-color: var(--border-subtle); height: 32px;">
+      <div id="tabs-container" class="flex items-end gap-1 min-w-0 flex-1"></div>
+    </div>
+
+    <!-- Terminal Body -->
+    <div id="terminal-body">
+      <div id="xterm-container" class="w-full h-full"></div>
+    </div>
+
+    <!-- Command Palette -->
+    <div id="command-palette" class="fixed inset-0 hidden items-center justify-center z-50" style="background: rgba(0,0,0,0.7);">
+      <div class="glass w-full max-w-2xl mx-4 rounded-xl overflow-hidden animate-in">
+        <div class="p-4 border-b" style="border-color: var(--border-subtle);">
+          <div class="flex items-center gap-3">
+            <span class="text-[11px] text-muted-foreground">></span>
+            <input id="palette-input" type="text" placeholder="Escriba un comando o busque..." class="flex-1 bg-transparent outline-none text-lg" spellcheck="false" />
+            <kbd class="px-2 py-1 rounded text-[10px] text-muted-foreground bg-white/5">Esc</kbd>
+          </div>
+        </div>
+        <div id="palette-results" class="max-h-96 overflow-y-auto"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- xterm.js from CDN -->
+  <script src="https://unpkg.com/xterm@5.3.0/lib/xterm.js"></script>
+  <script src="https://unpkg.com/xterm-addon-fit@0.8.0/lib/xterm-addon-fit.js"></script>
+  <script src="https://unpkg.com/xterm-addon-web-links@0.9.0/lib/xterm-addon-web-links.js"></script>
+  <script src="https://unpkg.com/xterm-addon-search@0.13.0/lib/xterm-addon-search.js"></script>
+  <script src="https://unpkg.com/@xterm/xterm@5.3.0/css/xterm.css"></script>
+
+  <script type="module">
+    import { invoke, listen, WebviewWindow } from '@tauri-apps/api/core';
+    import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
+    import { Terminal } from 'https://unpkg.com/xterm@5.3.0/lib/xterm.js';
+    import { FitAddon } from 'https://unpkg.com/xterm-addon-fit@0.8.0/lib/xterm-addon-fit.js';
+    import { WebLinksAddon } from 'https://unpkg.com/xterm-addon-web-links@0.9.0/lib/xterm-addon-web-links.js';
+    import { SearchAddon } from 'https://unpkg.com/xterm-addon-search@0.13.0/lib/xterm-addon-search.js';
+
+    // State
+    let sessions = new Map(); // sessionId -> { terminal, fitAddon, sessionId, pid }
+    let activeSessionId = null;
+    let commandHistory = [];
+    let historyIndex = -1;
+    let currentInput = '';
+
+    // DOM
+    const xtermContainer = document.getElementById('xterm-container');
+    const tabsContainer = document.getElementById('tabs-container');
+    const sessionInfo = document.getElementById('session-info');
+    const btnNewTab = document.getElementById('btn-new-tab');
+    const btnSplitH = document.getElementById('btn-split-h');
+    const btnSplitV = document.getElementById('btn-split-v');
+    const btnClear = document.getElementById('btn-clear');
+    const btnCopy = document.getElementById('btn-copy');
+    const btnPaste = document.getElementById('btn-paste');
+    const btnMinimize = document.getElementById('btn-minimize');
+    const btnMaximize = document.getElementById('btn-maximize');
+    const btnClose = document.getElementById('btn-close');
+    const commandPalette = document.getElementById('command-palette');
+    const paletteInput = document.getElementById('palette-input');
+    const paletteResults = document.getElementById('palette-results');
+
+    const window = getCurrentWebviewWindow();
+
+    // Initialize
+    async function init() {
+      // Load default shell
+      const defaultShell = await invoke('terminal_get_default_shell');
+      
+      // Create initial session
+      await createSession(defaultShell);
+      
+      // Listen for terminal events
+      await listen('terminal-output', handleTerminalOutput);
+      await listen('terminal-closed', handleTerminalClosed);
+      
+      // Window controls
+      btnClose.onclick = () => window.close();
+      btnMinimize.onclick = () => window.minimize();
+      btnMaximize.onclick = async () => {
+        await window.maximize();
+        const isMax = await window.isMaximized();
+        btnMaximize.textContent = isMax ? '❐' : '□';
+        fitActiveTerminal();
+      };
+      
+      const isMax = await window.isMaximized();
+      btnMaximize.textContent = isMax ? '❐' : '□';
+      
+      // Terminal controls
+      btnNewTab.onclick = () => createSession(defaultShell);
+      btnClear.onclick = () => clearTerminal();
+      btnCopy.onclick = () => copySelection();
+      btnPaste.onclick = () => pasteFromClipboard();
+      
+      // Keyboard shortcuts
+      document.addEventListener('keydown', handleKeydown);
+      
+      // Resize handler
+      window.addEventListener('tauri://resize', () => fitActiveTerminal());
+    }
+
+    async function createSession(shell) {
+      try {
+        const sessionId = await invoke('terminal_create', { 
+          shell, 
+          cwd: undefined, 
+          cols: 120, 
+          rows: 30 
+        });
+        
+        // Create xterm instance
+        const terminal = new Terminal({
+          cursorBlink: true,
+          cursorStyle: 'block',
+          fontFamily: 'JetBrains Mono',
+          fontSize: 13,
+          fontWeight: 'normal',
+          fontWeightBold: 'bold',
+          lineHeight: 1.4,
+          letterSpacing: 0,
+          theme: {
+            background: '#070b14',
+            foreground: '#e2e8f0',
+            cursor: '#38bdf8',
+            cursorAccent: '#070b14',
+            selection: 'rgba(56, 189, 248, 0.3)',
+            black: '#0f172a',
+            red: '#ef4444',
+            green: '#22c55e',
+            yellow: '#eab308',
+            blue: '#3b82f6',
+            magenta: '#a855f7',
+            cyan: '#06b6d4',
+            white: '#f1f5f9',
+            brightBlack: '#475569',
+            brightRed: '#f87171',
+            brightGreen: '#4ade80',
+            brightYellow: '#facc15',
+            brightBlue: '#60a5fa',
+            brightMagenta: '#c084fc',
+            brightCyan: '#22d3ee',
+            brightWhite: '#ffffff',
+          },
+          allowProposedApi: true,
+          convertEol: true,
+          scrollback: 10000,
+          tabStopWidth: 4,
+          screenReaderMode: false,
+          minimumContrastRatio: 1,
+        });
+        
+        const fitAddon = new FitAddon();
+        terminal.loadAddon(fitAddon);
+        terminal.loadAddon(new WebLinksAddon());
+        terminal.loadAddon(new SearchAddon());
+        
+        // Mount terminal
+        terminal.open(xtermContainer);
+        fitAddon.fit();
+        
+        // Store session
+        sessions.set(sessionId, { terminal, fitAddon, sessionId, pid: null });
+        
+        // Switch to new session
+        switchSession(sessionId);
+        
+        // Handle terminal input
+        terminal.onData(data => {
+          invoke('terminal_write', { sessionId, data }).catch(console.error);
+        });
+        
+        terminal.onResize(({ cols, rows }) => {
+          invoke('terminal_resize', { sessionId, cols, rows }).catch(console.error);
+        });
+        
+        // Add tab
+        renderTabs();
+        
+        return sessionId;
+      } catch (e) {
+        console.error('Failed to create session:', e);
+      }
+    }
+
+    function switchSession(sessionId) {
+      // Hide current terminal
+      if (activeSessionId && sessions.has(activeSessionId)) {
+        sessions.get(activeSessionId).terminal.element.style.display = 'none';
+      }
+      
+      // Show new terminal
+      const session = sessions.get(sessionId);
+      if (session) {
+        session.terminal.element.style.display = '';
+        session.fitAddon.fit();
+        session.terminal.focus();
+        activeSessionId = sessionId;
+        updateSessionInfo(sessionId);
+      }
+      
+      renderTabs();
+    }
+
+    function renderTabs() {
+      tabsContainer.innerHTML = '';
+      sessions.forEach((session, id) => {
+        const isActive = id === activeSessionId;
+        const tab = document.createElement('button');
+        tab.className = `tab-btn px-3 py-1 rounded-t-lg flex items-center gap-1.5 min-w-0 max-w-[160px] ${isActive ? 'active' : ''}`;
+        tab.dataset.sessionId = id;
+        tab.innerHTML = `
+          <span class="w-2 h-2 rounded-full ${isActive ? 'bg-green-400' : 'bg-gray-500'}" title="${isActive ? 'Activo' : 'Inactivo'}"></span>
+          <span class="text-xs font-medium truncate">Terminal ${id.slice(-6)}</span>
+          <button class="tab-close w-5 h-5 rounded flex items-center justify-center hover:bg-white/10 transition text-[10px] leading-none" data-session-id="${id}">×</button>
+        `;
+        
+        tab.onclick = (e) => {
+          if (e.target.classList.contains('tab-close')) return;
+          switchSession(id);
+        };
+        
+        tab.querySelector('.tab-close').onclick = (e) => {
+          e.stopPropagation();
+          closeSession(id);
+        };
+        
+        tabsContainer.appendChild(tab);
+      });
+    }
+
+    function updateSessionInfo(sessionId) {
+      const session = sessions.get(sessionId);
+      if (session) {
+        sessionInfo.textContent = `PTY: ${session.pid ? `PID ${session.pid}` : 'Conectando...'}`;
+      }
+    }
+
+    async function closeSession(sessionId) {
+      if (sessions.size <= 1) {
+        window.close();
+        return;
+      }
+      
+      try {
+        await invoke('terminal_close', { sessionId });
+      } catch (e) {
+        console.error('Failed to close session:', e);
+      }
+      
+      const session = sessions.get(sessionId);
+      if (session) {
+        session.terminal.dispose();
+        sessions.delete(sessionId);
+      }
+      
+      if (activeSessionId === sessionId) {
+        const nextSession = sessions.keys().next().value;
+        if (nextSession) switchSession(nextSession);
+      }
+      
+      renderTabs();
+    }
+
+    function clearTerminal() {
+      const session = sessions.get(activeSessionId);
+      if (session) session.terminal.clear();
+    }
+
+    function copySelection() {
+      const session = sessions.get(activeSessionId);
+      if (session) {
+        const selection = session.terminal.getSelection();
+        if (selection) navigator.clipboard.writeText(selection);
+      }
+    }
+
+    async function pasteFromClipboard() {
+      const session = sessions.get(activeSessionId);
+      if (session) {
+        try {
+          const text = await navigator.clipboard.readText();
+          session.terminal.write(text);
+        } catch (e) {
+          console.error('Failed to paste:', e);
+        }
+      }
+    }
+
+    function fitActiveTerminal() {
+      const session = sessions.get(activeSessionId);
+      if (session) {
+        setTimeout(() => session.fitAddon.fit(), 0);
+      }
+    }
+
+    function handleTerminalOutput(event) {
+      const { sessionId, messageType, data } = event.payload;
+      const session = sessions.get(sessionId);
+      if (session && messageType === 'Output') {
+        session.terminal.write(data);
+      }
+    }
+
+    function handleTerminalClosed(event) {
+      const sessionId = event.payload;
+      closeSession(sessionId);
+    }
+
+    function handleKeydown(e) {
+      // Ctrl+Shift+T: New tab
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'T') {
+        e.preventDefault();
+        createSession('bash');
+      }
+      
+      // Ctrl+Shift+W: Close tab
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'W') {
+        e.preventDefault();
+        if (activeSessionId) closeSession(activeSessionId);
+      }
+      
+      // Ctrl+L: Clear
+      if ((e.ctrlKey || e.metaKey) && e.key === 'l') {
+        e.preventDefault();
+        clearTerminal();
+      }
+      
+      // Ctrl+Shift+C: Copy
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'C') {
+        e.preventDefault();
+        copySelection();
+      }
+      
+      // Ctrl+Shift+V: Paste
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'V') {
+        e.preventDefault();
+        pasteFromClipboard();
+      }
+      
+      // Ctrl+Shift+P: Command palette
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'P') {
+        e.preventDefault();
+        toggleCommandPalette();
+      }
+      
+      // Escape: Close palette
+      if (e.key === 'Escape') {
+        closeCommandPalette();
+      }
+      
+      // Ctrl+PageUp/PageDown: Switch tabs
+      if ((e.ctrlKey || e.metaKey) && e.key === 'PageUp') {
+        e.preventDefault();
+        switchTab(-1);
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key === 'PageDown') {
+        e.preventDefault();
+        switchTab(1);
+      }
+      
+      // F11: Fullscreen
+      if (e.key === 'F11') {
+        e.preventDefault();
+        window.setFullscreen(!(async () => await window.isFullscreen())());
+      }
+    }
+
+    function switchTab(direction) {
+      const sessionIds = Array.from(sessions.keys());
+      const currentIndex = sessionIds.indexOf(activeSessionId);
+      if (currentIndex === -1) return;
+      
+      let nextIndex = currentIndex + direction;
+      if (nextIndex >= sessionIds.length) nextIndex = 0;
+      if (nextIndex < 0) nextIndex = sessionIds.length - 1;
+      
+      switchSession(sessionIds[nextIndex]);
+    }
+
+    function toggleCommandPalette() {
+      const isHidden = commandPalette.classList.contains('hidden');
+      if (isHidden) {
+        commandPalette.classList.remove('hidden');
+        commandPalette.classList.add('flex');
+        paletteInput.focus();
+        renderPaletteResults('');
+      } else {
+        closeCommandPalette();
+      }
+    }
+
+    function closeCommandPalette() {
+      commandPalette.classList.add('hidden');
+      commandPalette.classList.remove('flex');
+      paletteInput.value = '';
+    }
+
+    function renderPaletteResults(query) {
+      const commands = [
+        { name: 'Nueva pestaña', action: () => createSession('bash'), keys: 'Ctrl+Shift+T' },
+        { name: 'Cerrar pestaña', action: () => closeSession(activeSessionId), keys: 'Ctrl+Shift+W' },
+        { name: 'Limpiar terminal', action: clearTerminal, keys: 'Ctrl+L' },
+        { name: 'Copiar selección', action: copySelection, keys: 'Ctrl+Shift+C' },
+        { name: 'Pegar', action: pasteFromClipboard, keys: 'Ctrl+Shift+V' },
+        { name: 'Dividir horizontal', action: () => {}, keys: 'Ctrl+Shift+H' },
+        { name: 'Dividir vertical', action: () => {}, keys: 'Ctrl+Shift+V' },
+        { name: 'Pantalla completa', action: () => window.setFullscreen(true), keys: 'F11' },
+        { name: 'Minimizar', action: () => window.minimize(), keys: '' },
+        { name: 'Maximizar', action: () => window.maximize(), keys: '' },
+      ];
+      
+      const filtered = commands.filter(c => 
+        c.name.toLowerCase().includes(query.toLowerCase()) || 
+        c.keys.toLowerCase().includes(query.toLowerCase())
+      );
+      
+      paletteResults.innerHTML = filtered.map(cmd => `
+        <button class="w-full px-4 py-3 text-left hover:bg-white/5 transition flex items-center justify-between border-b border-l-4 border-transparent hover:border-l-accent"
+                style="border-color: var(--border-subtle);"
+                data-action="${cmd.name}">
+          <span class="text-sm">${cmd.name}</span>
+          <kbd class="px-2 py-0.5 rounded text-[10px] text-muted-foreground bg-white/5 ml-2">${cmd.keys}</kbd>
+        </button>
+      `).join('');
+      
+      paletteResults.querySelectorAll('button').forEach(btn => {
+        btn.onclick = () => {
+          const cmd = commands.find(c => c.name === btn.dataset.action);
+          if (cmd) cmd.action();
+          closeCommandPalette();
+        };
+      });
+    }
+
+    paletteInput.addEventListener('input', (e) => {
+      renderPaletteResults(e.target.value);
+    });
+
+    paletteInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        const firstBtn = paletteResults.querySelector('button');
+        if (firstBtn) firstBtn.click();
+      }
+    });
+
+    // Initialize
+    init();
+  </script>
+</body>
+</html>

@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MKS Desktop Ultimate — Aero Glass + Fluent & Zorin 18.1</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+</head>
+<body>
+  <!-- Wallpaper Layer -->
+  <div id="wallpaper-layer">
+    <div class="aero-wave w1"></div>
+    <div class="aero-wave w2"></div>
+    <div class="aero-wave w3"></div>
+  </div>
+
+  <!-- Night Light Overlay -->
+  <div id="night-light-overlay"></div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" aria-live="polite"></div>
+
+  <!-- Desktop Area -->
+  <main id="desktop-area" aria-label="Escritorio MKS">
+    <div id="desktop-icons-container"></div>
+    <div id="windows-layer"></div>
+  </main>
+
+  <!-- Selection Marquee -->
+  <div id="selection-marquee"></div>
+
+  <!-- Snap Preview Overlay -->
+  <div id="snap-preview-overlay"></div>
+
+  <!-- Snap Layouts Popover -->
+  <div id="snap-layouts-popover" class="snap-layouts-popover" role="menu" aria-label="Diseños de ajuste de ventana">
+    <div class="snap-option" data-layout="left" title="Mitad izquierda">
+      <span class="hi"></span><span></span>
+    </div>
+    <div class="snap-option" data-layout="right" title="Mitad derecha">
+      <span></span><span class="hi"></span>
+    </div>
+    <div class="snap-option" data-layout="tl" title="Cuadrante superior izquierdo" style="grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr;">
+      <span class="hi"></span><span></span><span></span><span></span>
+    </div>
+    <div class="snap-option" data-layout="br" title="Cuadrante inferior derecho" style="grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr;">
+      <span></span><span></span><span></span><span class="hi"></span>
+    </div>
+    <div class="snap-option" data-layout="wide-right" title="Panel lateral + principal" style="grid-template-columns: 1fr 2fr;">
+      <span></span><span class="hi"></span>
+    </div>
+    <div class="snap-option" data-layout="maximize" title="Maximizar" style="grid-template-columns: 1fr;">
+      <span class="hi"></span>
+    </div>
+  </div>
+
+  <!-- Dock Hover Preview -->
+  <div id="dock-hover-preview">
+    <div id="dock-preview-title" class="text-xs font-semibold truncate"></div>
+    <div id="dock-preview-sub" class="text-[11px] mt-0.5" style="color: var(--text-muted);"></div>
+  </div>
+
+  <!-- Start Menu -->
+  <aside id="start-menu" aria-label="Menú de Inicio">
+    <div class="p-3.5 border-b flex items-center gap-3" style="border-color: var(--border-subtle);">
+      <div class="w-9 h-9 rounded-xl flex items-center justify-center text-white font-bold shadow" style="background: var(--accent);">MKS</div>
+      <div class="relative flex-1">
+        <input id="start-search-input" type="text" placeholder="Buscar aplicaciones o archivos en MKS..."
+          class="w-full px-3.5 py-2 rounded-xl text-xs outline-none border"
+          style="background: var(--surface-subtle); border-color: var(--border-subtle); color: var(--text-main);" />
+      </div>
+    </div>
+    <div class="p-4 overflow-y-auto flex-1">
+      <div class="flex items-center justify-between mb-2.5">
+        <span class="text-[11px] font-semibold uppercase tracking-wider" style="color: var(--text-muted);">Aplicaciones ancladas</span>
+        <span class="text-[11px]" style="color: var(--text-muted);">Zorin 18.1 + Aero</span>
+      </div>
+      <div id="start-menu-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+    </div>
+    <div class="px-4 py-2.5 border-t flex items-center justify-between text-xs" style="border-color: var(--border-subtle); background: var(--surface-subtle);">
+      <div class="flex items-center gap-2.5">
+        <span class="w-7 h-7 rounded-full flex items-center justify-center font-semibold text-white" style="background: var(--accent);">U</span>
+        <div>
+          <div class="font-medium leading-tight">Usuario MKS</div>
+          <div class="text-[10px]" style="color: var(--text-muted);">Sesión local activa</div>
+        </div>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <button id="start-settings-btn" class="px-2.5 py-1.5 rounded-lg text-xs font-medium hover:opacity-85" style="background: var(--surface-hover);">Ajustes</button>
+        <button id="start-exit-btn" class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-white bg-red-600/90 hover:bg-red-600">Salir</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Quick Settings Panel -->
+  <aside id="quick-settings-panel" aria-label="Centro de Ajustes Rápidos">
+    <div class="flex items-center justify-between">
+      <span class="text-sm font-semibold">Ajustes Rápidos</span>
+      <span id="qs-network-badge" class="text-[11px] px-2 py-0.5 rounded-full font-medium" style="background: var(--accent-soft); color: var(--accent);">En línea</span>
+    </div>
+
+    <div class="grid grid-cols-2 gap-2">
+      <button id="qs-theme-btn" class="p-3 rounded-xl text-left border transition flex flex-col gap-1" style="background: var(--surface-subtle); border-color: var(--border-subtle);">
+        <span class="text-xs font-semibold">Tema Visual</span>
+        <span id="qs-theme-label" class="text-[11px]" style="color: var(--text-muted);">Oscuro / Claro</span>
+      </button>
+      <button id="qs-night-btn" class="p-3 rounded-xl text-left border transition flex flex-col gap-1" style="background: var(--surface-subtle); border-color: var(--border-subtle);">
+        <span class="text-xs font-semibold">Luz Nocturna</span>
+        <span id="qs-night-label" class="text-[11px]" style="color: var(--text-muted);">Desactivada</span>
+      </button>
+      <button id="qs-peek-btn" class="p-3 rounded-xl text-left border transition flex flex-col gap-1" style="background: var(--surface-subtle); border-color: var(--border-subtle);">
+        <span class="text-xs font-semibold">Aero Peek</span>
+        <span id="qs-peek-label" class="text-[11px]" style="color: var(--text-muted);">Vista previa de escritorio</span>
+      </button>
+      <button id="qs-sysmon-btn" class="p-3 rounded-xl text-left border transition flex flex-col gap-1" style="background: var(--surface-subtle); border-color: var(--border-subtle);">
+        <span class="text-xs font-semibold">Monitor CPU/RAM</span>
+        <span class="text-[11px]" style="color: var(--text-muted);">Ver telemetría</span>
+      </button>
+    </div>
+
+    <div class="p-3 rounded-xl border" style="background: var(--surface-subtle); border-color: var(--border-subtle);">
+      <div class="flex justify-between text-xs mb-1.5">
+        <span class="font-medium">Brillo del escritorio</span>
+        <span id="qs-brightness-val" class="font-mono">100%</span>
+      </div>
+      <input id="qs-brightness-slider" type="range" min="45" max="120" value="100" class="mks-slider" />
+    </div>
+
+    <div class="p-3 rounded-xl border" style="background: var(--surface-subtle); border-color: var(--border-subtle);">
+      <div class="text-xs font-medium mb-2">Color de acento</div>
+      <div class="grid grid-cols-4 gap-2" id="qs-accent-swatches"></div>
+    </div>
+  </aside>
+
+  <!-- Context Menu -->
+  <div id="context-menu" role="menu">
+    <button class="ctx-item" data-action="create-note"><span>Nueva nota en escritorio</span><span class="text-[10px] opacity-70">.txt</span></button>
+    <button class="ctx-item" data-action="arrange-icons"><span>Organizar iconos</span></button>
+    <button class="ctx-item" data-action="toggle-theme"><span>Cambiar tema Claro / Oscuro</span></button>
+    <div class="my-1 border-t" style="border-color: var(--border-subtle);"></div>
+    <button class="ctx-item" data-action="open-explorer"><span>Abrir Explorador de Archivos</span></button>
+    <button class="ctx-item" data-action="open-settings"><span>Personalización y Ajustes</span></button>
+  </div>
+
+  <!-- Dock -->
+  <div id="mks-dock-wrapper">
+    <nav id="mks-dock" aria-label="Dock de aplicaciones">
+      <button id="start-orb-btn" title="Inicio — MKS Desktop Ultimate" aria-label="Abrir Menú de Inicio">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+          <rect x="3" y="4" width="8" height="7" rx="1.5" fill="#ffffff" />
+          <rect x="13" y="3" width="8" height="8" rx="1.5" fill="#e0f2fe" />
+          <rect x="3" y="13" width="8" height="8" rx="1.5" fill="#bae6fd" />
+          <rect x="13" y="13" width="8" height="7" rx="1.5" fill="#ffffff" />
+        </svg>
+      </button>
+
+      <div id="dock-apps-container" class="flex items-center gap-1"></div>
+
+      <div class="h-7 w-px mx-1" style="background: var(--border-subtle);"></div>
+
+      <button id="qs-toggle-btn" class="px-2.5 py-1.5 rounded-xl text-right hover:opacity-90 transition" style="background: var(--surface-subtle);" title="Ajustes Rápidos">
+        <div id="tray-clock-time" class="text-[11px] font-semibold font-mono leading-tight"></div>
+        <div id="tray-clock-date" class="text-[10px] leading-tight" style="color: var(--text-muted);"></div>
+      </button>
+
+      <button id="aero-peek-btn" class="w-3.5 h-10 rounded-lg border transition" style="background: rgba(255, 255, 255, 0.25); border-color: rgba(255, 255, 255, 0.55);" title="Aero Peek (pasar cursor) / Minimizar todo (clic)"></button>
+    </nav>
+  </div>
+
+  <!-- React Root -->
+  <div id="root"></div>
+
+  <script type="module" src="/src/main.tsx"></script>
+</body>
+</html>

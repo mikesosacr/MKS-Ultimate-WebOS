@@ -1,0 +1,137 @@
+[package]
+name = "mks-ultimate-webos"
+version = "1.0.0"
+description = "MKS Ultimate WebOS — Aero Glass + Fluent + Zorin 18.1 Native Desktop Environment"
+authors = ["MKS <maikel@mks.local>"]
+edition = "2021"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/mikesosacr/MKS-Ultimate-WebOS"
+
+[workspace]
+members = []
+
+[dependencies]
+# Tauri core
+tauri = { version = "2.0", features = [
+    "macros",
+    "cli",
+    "updater",
+    "shell-execute",
+    "dialog-all",
+    "fs-all",
+    "process-all",
+    "protocol-all",
+    "window-all",
+    "menu-all",
+    "tray-all",
+    "notification-all",
+    "global-shortcut-all",
+    "clipboard-all",
+    "path-all",
+    "app-all",
+    "event-all",
+    "plugin-shell",
+    "plugin-fs",
+    "plugin-dialog",
+    "plugin-process",
+    "plugin-opener",
+    "plugin-clipboard",
+    "plugin-notification",
+    "plugin-global-shortcut",
+    "plugin-updater",
+] }
+tauri-plugin-shell = "2"
+tauri-plugin-fs = "2"
+tauri-plugin-dialog = "2"
+tauri-plugin-process = "2"
+tauri-plugin-opener = "2"
+tauri-plugin-clipboard-manager = "2"
+tauri-plugin-notification = "2"
+tauri-plugin-global-shortcut = "2"
+tauri-plugin-updater = "2"
+tauri-plugin-store = "2"
+tauri-plugin-sql = { version = "2", features = ["libsql"] }
+tauri-plugin-http = "2"
+tauri-plugin-websocket = "2"
+
+# System interaction
+sysinfo = { version = "0.30", features = ["system", "process", "cpu", "disk", "network", "components"] }
+tokio = { version = "1.38", features = ["full", "rt-multi-thread", "macros", "signal"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+serde_bytes = "0.11"
+thiserror = "1.0"
+anyhow = "1.0"
+once_cell = "1.19"
+lazy_static = "1.4"
+uuid = { version = "1.7", features = ["v4", "serde", "fast-rng"] }
+chrono = { version = "0.4", features = ["serde"] }
+directories = "5.0"
+
+# Terminal PTY
+portable-pty = { version = "0.7", features = ["tokio"] }
+tokio-util = { version = "0.7", features = ["codec", "io"] }
+futures = "0.3"
+
+# SSH / SFTP
+ssh2 = "0.10"
+openssl = { version = "0.10", features = ["vendored"] }
+
+# File system & scanning
+walkdir = "2.5"
+ignore = "0.12"
+mime_guess = "2.0"
+filetime = "0.2"
+
+# Process & system
+which = "5.0"
+command-group = "1.3"
+
+# Network
+reqwest = { version = "0.12", features = ["json", "rustls-tls", "stream", "cookies", "gzip", "brotli"] }
+url = "2.5"
+
+# Compression for installer
+flate2 = "1.0"
+tar = "0.4"
+zip = "0.6"
+
+# Logging
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt", "json"] }
+
+# Platform-specific
+#[cfg(target_os = "windows")]
+windows = { version = "0.58", features = [
+    "Win32_Foundation",
+    "Win32_System_Threading",
+    "Win32_System_ProcessStatus",
+    "Win32_System_Registry",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_System_Environment",
+    "Win32_System_JobObjects",
+] }
+
+#[cfg(target_os = "linux")]
+libc = "0.2"
+
+# Build
+tauri-build = { version = "2", features = [] }
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[profile.release]
+strip = true
+lto = true
+codegen-units = 1
+panic = "abort"
+opt-level = "z"
+
+[profile.release.with-debug]
+strip = false
+lto = true
+codegen-units = 1
+debug = true
+opt-level = "z"

@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Navegador MKS — Nueva pestaña</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      --accent: #0078d4;
+      --accent-soft: rgba(0, 120, 212, 0.22);
+      --accent-glow: rgba(56, 189, 248, 0.55);
+      --glass-bg: rgba(17, 24, 39, 0.9);
+      --glass-border: rgba(148, 197, 255, 0.28);
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --surface-subtle: rgba(255, 255, 255, 0.05);
+      --surface-hover: rgba(255, 255, 255, 0.10);
+      --border-subtle: rgba(255, 255, 255, 0.12);
+    }
+    
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; font-family: 'Inter', system-ui, sans-serif; color: var(--text-main); background: #0f172a; }
+    
+    .glass { background: var(--glass-bg); backdrop-filter: blur(24px) saturate(165%); border: 1px solid var(--glass-border); }
+    
+    input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; background: var(--accent); border: 2px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,0.35); cursor: pointer; }
+    input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 6px; border-radius: 999px; background: var(--surface-hover); outline: none; }
+    
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148,163,184,0.4); border-radius: 4px; border: 2px solid transparent; background-clip: content-box; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(148,163,184,0.7); }
+    * { scrollbar-width: thin; scrollbar-color: rgba(148,163,184,0.4) transparent; }
+    
+    .tab-btn { transition: all 0.14s ease; }
+    .tab-btn:hover { background: var(--surface-hover); }
+    .tab-btn.active { background: var(--accent-soft); border-bottom: 2px solid var(--accent); }
+    
+    #webview-container { position: fixed; top: 50px; left: 0; right: 0; bottom: 0; }
+    webview { width: 100%; height: 100%; border: none; background: #fff; }
+    
+    @keyframes slideUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .animate-in { animation: slideUp 0.16s ease-out; }
+  </style>
+</head>
+<body>
+  <!-- Browser UI Overlay -->
+  <div id="browser-ui" class="fixed top-0 left-0 right-0 z-50 glass animate-in" style="height: 50px; border-bottom: 1px solid var(--border-subtle);">
+    <div class="flex items-center justify-between h-full px-3 gap-2">
+      <!-- Window Controls (left on Linux/Windows) -->
+      <div class="flex items-center gap-1">
+        <button id="btn-close" class="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-red-500/20 text-red-400 transition" title="Cerrar">✕</button>
+        <button id="btn-minimize" class="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-white/10 transition" title="Minimizar">─</button>
+        <button id="btn-maximize" class="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-white/10 transition" title="Maximizar">□</button>
+      </div>
+
+      <!-- Navigation -->
+      <div class="flex-1 flex items-center gap-2 min-w-0">
+        <button id="btn-back" class="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-white/10 transition disabled:opacity-40" title="Atrás" disabled>←</button>
+        <button id="btn-forward" class="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-white/10 transition disabled:opacity-40" title="Adelante" disabled>→</button>
+        <button id="btn-reload" class="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-white/10 transition" title="Recargar">↻</button>
+        <button id="btn-home" class="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-white/10 transition" title="Inicio">⌂</button>
+        
+        <div class="relative flex-1 max-w-3xl mx-2">
+          <input 
+            id="url-bar" 
+            type="text" 
+            placeholder="Buscar o escribir dirección..."
+            class="w-full h-9 pl-10 pr-10 rounded-lg text-sm outline-none bg-white/5 border border-white/10 text-white placeholder:text-muted-foreground transition"
+            spellcheck="false"
+          />
+          <span id="url-security" class="absolute left-3 top-1/2 -translate-y-1/2 text-[11px] text-green-400">🔒</span>
+          <button id="btn-star" class="absolute right-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg flex items-center justify-center hover:bg-white/10 transition" title="Añadir a favoritos">★</button>
+        </div>
+        
+        <button id="btn-extensions" class="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-white/10 transition" title="Extensiones">🧩</button>
+      </div>
+
+      <!-- Tab Bar -->
+      <div id="tab-bar" class="flex items-end gap-1 ml-4 flex-1 justify-end min-w-0 overflow-x-auto" style="height: 36px;">
+        <div id="tabs-container" class="flex items-end gap-1 min-w-0"></div>
+        <button id="btn-new-tab" class="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-white/10 transition flex-shrink-0" title="Nueva pestaña (Ctrl+T)">+</button>
+      </div>
+
+      <!-- Profile / Menu -->
+      <div class="flex items-center gap-1 ml-2">
+        <button id="btn-profile" class="w-8 h-8 rounded-full flex items-center justify-center bg-gradient-to-br from-blue-500 to-purple-600 text-white font-medium text-xs hover:scale-105 transition" title="Perfil">U</button>
+        <button id="btn-menu" class="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-white/10 transition" title="Menú">⋮</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- WebView Container -->
+  <div id="webview-container"></div>
+
+  <!-- New Tab Page (shown when no webview loaded) -->
+  <div id="new-tab-page" class="fixed inset-0 flex flex-col items-center justify-center p-8" style="background: #0f172a;">
+    <div class="text-center max-w-md">
+      <div class="w-20 h-20 rounded-2xl flex items-center justify-center mx-auto mb-6 shadow-2xl" style="background: linear-gradient(135deg, var(--accent), #7c3aed);">
+        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2">
+          <circle cx="12" cy="12" r="10"/>
+          <path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+        </svg>
+      </div>
+      <h1 class="text-3xl font-bold mb-2">Navegador MKS</h1>
+      <p class="text-muted-foreground mb-8">Navegador web real con WebView nativo</p>
+      
+      <div class="grid grid-cols-2 gap-4 max-w-sm mx-auto mb-8">
+        <a href="https://www.google.com" class="p-4 rounded-xl border hover:bg-white/5 transition text-left" target="_blank">
+          <div class="font-semibold">Google</div>
+          <div class="text-sm text-muted-foreground">Buscador</div>
+        </a>
+        <a href="https://github.com" class="p-4 rounded-xl border hover:bg-white/5 transition text-left" target="_blank">
+          <div class="font-semibold">GitHub</div>
+          <div class="text-sm text-muted-foreground">Repositorios</div>
+        </a>
+        <a href="https://stackoverflow.com" class="p-4 rounded-xl border hover:bg-white/5 transition text-left" target="_blank">
+          <div class="font-semibold">Stack Overflow</div>
+          <div class="text-sm text-muted-foreground">Programación</div>
+        </a>
+        <a href="https://mdn.web.dev" class="p-4 rounded-xl border hover:bg-white/5 transition text-left" target="_blank">
+          <div class="font-semibold">MDN Web Docs</div>
+          <div class="text-sm text-muted-foreground">Documentación web</div>
+        </a>
+      </div>
+      
+      <div class="p-4 rounded-xl border" style="background: var(--surface-subtle); border-color: var(--border-subtle);">
+        <div class="text-sm font-medium mb-2">Accesos directos</div>
+        <div class="grid grid-cols-4 gap-2 text-xs text-muted-foreground">
+          <kbd class="px-2 py-1 rounded bg-white/5">Ctrl+T</kbd><span>Nueva pestaña</span>
+          <kbd class="px-2 py-1 rounded bg-white/5">Ctrl+W</kbd><span>Cerrar pestaña</span>
+          <kbd class="px-2 py-1 rounded bg-white/5">Ctrl+L</kbd><span>Barra URL</span>
+          <kbd class="px-2 py-1 rounded bg-white/5">Ctrl+Shift+T</kbd><span>Reabrir</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { invoke, listen, WebviewWindow } from '@tauri-apps/api/core';
+    import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
+
+    // State
+    let tabs = [];
+    let activeTabId = null;
+    let webview = null;
+    let isNavigating = false;
+
+    // DOM Elements
+    const urlBar = document.getElementById('url-bar');
+    const urlSecurity = document.getElementById('url-security');
+    const tabsContainer = document.getElementById('tabs-container');
+    const webviewContainer = document.getElementById('webview-container');
+    const newTabPage = document.getElementById('new-tab-page');
+    const btnBack = document.getElementById('btn-back');
+    const btnForward = document.getElementById('btn-forward');
+    const btnReload = document.getElementById('btn-reload');
+    const btnHome = document.getElementById('btn-home');
+    const btnNewTab = document.getElementById('btn-new-tab');
+    const btnClose = document.getElementById('btn-close');
+    const btnMinimize = document.getElementById('btn-minimize');
+    const btnMaximize = document.getElementById('btn-maximize');
+    const btnStar = document.getElementById('btn-star');
+    const btnExtensions = document.getElementById('btn-extensions');
+    const btnProfile = document.getElementById('btn-profile');
+    const btnMenu = document.getElementById('btn-menu');
+
+    const window = getCurrentWebviewWindow();
+
+    // Initialize
+    async function init() {
+      // Create initial tab
+      await createTab('https://www.google.com');
+      
+      // Listen for tab events from main window
+      await listen('browser-tab-created', handleTabCreated);
+      await listen('browser-tab-closed', handleTabClosed);
+      await listen('browser-navigate', handleNavigate);
+      
+      // Window controls
+      btnClose.onclick = () => window.close();
+      btnMinimize.onclick = () => window.minimize();
+      btnMaximize.onclick = () => window.maximize().then(() => {
+        const isMaximized = await window.isMaximized();
+        btnMaximize.textContent = isMaximized ? '❐' : '□';
+      });
+      
+      // Check initial maximize state
+      const isMax = await window.isMaximized();
+      btnMaximize.textContent = isMax ? '❐' : '□';
+    }
+
+    async function createTab(url = 'https://www.google.com') {
+      try {
+        const tabId = await invoke('browser_create_tab', { url });
+        const tab = {
+          id: tabId,
+          title: 'Nueva pestaña',
+          url: url,
+          favicon: null,
+          isActive: true,
+          isLoading: true,
+          canGoBack: false,
+          canGoForward: false,
+        };
+        
+        tabs = tabs.map(t => ({ ...t, isActive: false }));
+        tabs.push(tab);
+        activeTabId = tabId;
+        
+        renderTabs();
+        await loadWebView(tabId, url);
+        return tabId;
+      } catch (e) {
+        console.error('Failed to create tab:', e);
+      }
+    }
+
+    async function loadWebView(tabId, url) {
+      // Remove existing webview
+      if (webview) {
+        webview.remove();
+        webview = null;
+      }
+
+      // Create WebView window for this tab
+      try {
+        webview = new WebviewWindow(tabId, {
+          url: url,
+          title: 'Cargando...',
+          width: window.innerWidth,
+          height: window.innerHeight - 50,
+          x: 0,
+          y: 50,
+          decorations: false,
+          transparent: false,
+          resizable: true,
+          visible: true,
+          focus: true,
+          parent: window.label,
+        });
+
+        webview.once('tauri://created', () => {
+          console.log('WebView created for tab:', tabId);
+        });
+
+        webview.on('tauri://url-changed', (event) => {
+          const newUrl = event.payload;
+          updateUrlBar(newUrl);
+          updateTab(tabId, { url: newUrl });
+        });
+
+        webview.on('tauri://title-changed', (event) => {
+          const title = event.payload;
+          updateTab(tabId, { title: title || 'Nueva pestaña' });
+        });
+
+        webview.on('tauri://load-start', () => {
+          updateTab(tabId, { isLoading: true });
+        });
+
+        webview.on('tauri://load-end', () => {
+          updateTab(tabId, { isLoading: false });
+          webview.eval('window.location.href').then(updateUrlBar);
+          webview.eval('document.title').then(title => updateTab(tabId, { title: title || 'Nueva pestaña' }));
+          checkNavigationState();
+        });
+
+        // Inject security indicator script
+        await webview.eval(`
+          const observer = new MutationObserver(() => {
+            const lock = document.querySelector('link[rel="icon"]') || document.querySelector('meta[name="theme-color"]');
+            window.__TAURI_INTERNALS__.postMessage({ type: 'favicon', href: lock?.href });
+          });
+          observer.observe(document.head, { childList: true, subtree: true });
+        `);
+
+      } catch (e) {
+        console.error('Failed to create WebView:', e);
+      }
+    }
+
+    function updateUrlBar(url) {
+      try {
+        const u = new URL(url);
+        urlBar.value = url;
+        urlSecurity.textContent = u.protocol === 'https:' ? '🔒' : '⚠️';
+        urlSecurity.style.color = u.protocol === 'https:' ? '#22c55e' : '#f59e0b';
+      } catch {
+        urlBar.value = url;
+        urlSecurity.textContent = '🌐';
+        urlSecurity.style.color = '#38bdf8';
+      }
+    }
+
+    function updateTab(tabId, updates) {
+      const idx = tabs.findIndex(t => t.id === tabId);
+      if (idx !== -1) {
+        tabs[idx] = { ...tabs[idx], ...updates };
+        renderTabs();
+      }
+    }
+
+    function renderTabs() {
+      tabsContainer.innerHTML = tabs.map(tab => `
+        <button 
+          class="tab-btn ${tab.isActive ? 'active' : ''} px-3 py-1.5 rounded-t-lg flex items-center gap-1.5 min-w-0 max-w-[180px] ${tab.isLoading ? 'opacity-75' : ''}"
+          data-tab-id="${tab.id}"
+          title="${tab.title}"
+        >
+          ${tab.favicon ? `<img src="${tab.favicon}" class="w-4 h-4 rounded" />` : '<div class="w-4 h-4 rounded" style="background: var(--accent);"></div>'}
+          <span class="text-xs font-medium truncate">${tab.title}</span>
+          <button class="tab-close w-5 h-5 rounded flex items-center justify-center hover:bg-white/10 transition text-[10px] leading-none" data-tab-id="${tab.id}">×</button>
+        </button>
+      `).join('');
+
+      // Add click handlers
+      tabsContainer.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.onclick = (e) => {
+          if (e.target.classList.contains('tab-close')) return;
+          const tabId = btn.dataset.tabId;
+          switchTab(tabId);
+        };
+      });
+      
+      tabsContainer.querySelectorAll('.tab-close').forEach(btn => {
+        btn.onclick = (e) => {
+          e.stopPropagation();
+          closeTab(btn.dataset.tabId);
+        };
+      });
+    }
+
+    async function switchTab(tabId) {
+      tabs = tabs.map(t => ({ ...t, isActive: t.id === tabId }));
+      activeTabId = tabId;
+      renderTabs();
+      
+      // Show/hide webviews
+      for (const tab of tabs) {
+        try {
+          const wv = await WebviewWindow.getByLabel(tab.id);
+          if (wv) {
+            if (tab.id === tabId) {
+              await wv.show();
+              await wv.setFocus();
+            } else {
+              await wv.hide();
+            }
+          }
+        } catch (e) {
+          console.log('WebView not found:', tab.id);
+        }
+      }
+      
+      const tab = tabs.find(t => t.id === tabId);
+      if (tab) {
+        updateUrlBar(tab.url);
+        checkNavigationState();
+      }
+    }
+
+    async function closeTab(tabId) {
+      if (tabs.length <= 1) {
+        window.close();
+        return;
+      }
+      
+      try {
+        await invoke('browser_close_tab', { tabId });
+      } catch (e) {
+        console.error('Failed to close tab:', e);
+      }
+      
+      try {
+        const wv = await WebviewWindow.getByLabel(tabId);
+        if (wv) await wv.close();
+      } catch (e) {}
+      
+      const wasActive = activeTabId === tabId;
+      tabs = tabs.filter(t => t.id !== tabId);
+      
+      if (wasActive) {
+        activeTabId = tabs[tabs.length - 1]?.id || null;
+        if (activeTabId) {
+          tabs = tabs.map(t => ({ ...t, isActive: t.id === activeTabId }));
+          await switchTab(activeTabId);
+        }
+      }
+      
+      renderTabs();
+    }
+
+    function checkNavigationState() {
+      if (webview) {
+        webview.eval('window.history.length > 1').then(canGoBack => {
+          btnBack.disabled = !canGoBack;
+        });
+        webview.eval('window.history.length > 1 && window.history.state?.idx < window.history.length - 1').then(canGoForward => {
+          btnForward.disabled = !canGoForward;
+        });
+      }
+    }
+
+    // Navigation handlers
+    btnBack.onclick = () => webview?.eval('window.history.back()');
+    btnForward.onclick = () => webview?.eval('window.history.forward()');
+    btnReload.onclick = () => webview?.eval('window.location.reload()');
+    btnHome.onclick = () => navigateActiveTab('https://www.google.com');
+    btnNewTab.onclick = () => createTab();
+    btnStar.onclick = () => addBookmark();
+    btnExtensions.onclick = () => navigateActiveTab('chrome://extensions/');
+
+    async function navigateActiveTab(url) {
+      if (!activeTabId) return;
+      try {
+        await invoke('browser_navigate', { tabId: activeTabId, url });
+        const tab = tabs.find(t => t.id === activeTabId);
+        if (tab) tab.url = url;
+        await loadWebView(activeTabId, url);
+      } catch (e) {
+        console.error('Navigation failed:', e);
+      }
+    }
+
+    async function addBookmark() {
+      if (!activeTabId) return;
+      const tab = tabs.find(t => t.id === activeTabId);
+      if (!tab) return;
+      try {
+        await invoke('browser_add_bookmark', { title: tab.title, url: tab.url });
+        showToast('Página añadida a favoritos');
+      } catch (e) {
+        console.error('Failed to add bookmark:', e);
+      }
+    }
+
+    function handleTabCreated(event) {
+      const { tabId, url } = event.payload;
+      loadWebView(tabId, url);
+    }
+
+    function handleTabClosed(event) {
+      const tabId = event.payload;
+      closeTab(tabId);
+    }
+
+    function handleNavigate(event) {
+      const { tabId, url } = event.payload;
+      navigateActiveTab(url);
+    }
+
+    // URL bar handling
+    urlBar.addEventListener('keydown', async (e) => {
+      if (e.key === 'Enter') {
+        let url = urlBar.value.trim();
+        if (!url) return;
+        
+        if (!url.startsWith('http://') && !url.startsWith('https://') && !url.startsWith('file://') && !url.startsWith('chrome://')) {
+          if (url.includes('.') && !url.includes(' ')) {
+            url = 'https://' + url;
+          } else {
+            url = 'https://www.google.com/search?q=' + encodeURIComponent(url);
+          }
+        }
+        
+        await navigateActiveTab(url);
+      }
+    });
+
+    urlBar.addEventListener('focus', () => {
+      urlBar.select();
+    });
+
+    // Keyboard shortcuts
+    document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 't') {
+        e.preventDefault();
+        createTab();
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key === 'w') {
+        e.preventDefault();
+        if (activeTabId) closeTab(activeTabId);
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key === 'l') {
+        e.preventDefault();
+        urlBar.focus();
+        urlBar.select();
+      }
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'T') {
+        e.preventDefault();
+        // Reopen closed tab - would need history
+      }
+      if (e.key === 'F11') {
+        e.preventDefault();
+        window.setFullscreen(!(await window.isFullscreen()));
+      }
+    });
+
+    // Toast
+    function showToast(message, type = 'info') {
+      const toast = document.createElement('div');
+      toast.className = 'fixed bottom-4 right-4 px-4 py-2 rounded-lg text-sm font-medium z-50 animate-in';
+      toast.style.background = 'var(--glass-bg)';
+      toast.style.border = '1px solid var(--glass-border)';
+      toast.style.color = 'var(--text-main)';
+      toast.style.boxShadow = '0 14px 34px rgba(0,0,0,0.35)';
+      toast.textContent = message;
+      document.body.appendChild(toast);
+      setTimeout(() => toast.remove(), 3000);
+    }
+
+    init();
+  </script>
+</body>
+</html>

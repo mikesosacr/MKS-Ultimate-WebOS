@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Escáner de Herramientas — MKS Desktop</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      --accent: #0078d4;
+      --accent-soft: rgba(0, 120, 212, 0.22);
+      --accent-glow: rgba(56, 189, 248, 0.55);
+      --glass-bg: rgba(17, 24, 39, 0.95);
+      --glass-border: rgba(148, 197, 255, 0.28);
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --surface-subtle: rgba(255, 255, 255, 0.05);
+      --surface-hover: rgba(255, 255, 255, 0.10);
+      --border-subtle: rgba(255, 255, 255, 0.12);
+    }
+    
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; font-family: 'Inter', system-ui, sans-serif; color: var(--text-main); background: #0f172a; }
+    
+    .glass { background: var(--glass-bg); backdrop-filter: blur(24px) saturate(165%); border: 1px solid var(--glass-border); }
+    
+    input, select { background: var(--surface-subtle); border: 1px solid var(--border-subtle); color: var(--text-main); }
+    input:focus, select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+    
+    ::-webkit-scrollbar { width: 8px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148,163,184,0.4); border-radius: 4px; border: 2px solid transparent; background-clip: content-box; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(148,163,184,0.7); }
+    * { scrollbar-width: thin; scrollbar-color: rgba(148,163,184,0.4) transparent; }
+    
+    .tool-card { transition: all 0.14s ease; }
+    .tool-card:hover { background: var(--surface-hover); transform: translateY(-2px); }
+    .tool-card.installed { border-left: 3px solid #22c55e; }
+    .tool-card.missing { border-left: 3px solid #ef4444; }
+    .tool-card.available { border-left: 3px solid #38bdf8; }
+    
+    @keyframes slideUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .animate-in { animation: slideUp 0.16s ease-out; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .animate-spin { animation: spin 1s linear infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+    .animate-pulse-slow { animation: pulse 2s ease-in-out infinite; }
+  </style>
+</head>
+<body>
+  <div class="h-full flex flex-col">
+    <!-- Header -->
+    <div class="glass border-b flex items-center justify-between px-6 py-4" style="border-color: var(--border-subtle);">
+      <div class="flex items-center gap-4">
+        <div class="w-10 h-10 rounded-xl flex items-center justify-center text-white font-bold" style="background: linear-gradient(135deg, var(--accent), #7c3aed);">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="4" y="4" width="16" height="16" rx="4"/>
+            <path d="M10 12h4M10 16h4M10 20h2" stroke-width="1.5" stroke-linecap="round"/>
+            <circle cx="18" cy="8" r="3" stroke-width="1.5"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-xl font-semibold">Escáner de Herramientas del Sistema</h1>
+          <p class="text-sm text-muted-foreground">Detecta herramientas instaladas, disponibles en PATH y faltantes</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-3">
+        <div class="flex items-center gap-2 px-3 py-1.5 rounded-lg" style="background: var(--surface-subtle); border: 1px solid var(--border-subtle);">
+          <span class="text-[11px] text-muted-foreground">Escaneo:</span>
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" id="deep-scan" class="accent-accent" />
+            <span class="text-sm">Profundo</span>
+          </label>
+        </div>
+        <button id="btn-scan" class="px-4 py-2 rounded-lg text-sm font-semibold text-white flex items-center gap-2" style="background: var(--accent);">
+          <svg id="scan-spinner" class="w-4 h-4 hidden animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-dasharray="32 32"/>
+          </svg>
+          <span id="scan-btn-text">Escanear sistema</span>
+        </button>
+        <button id="btn-export" class="px-3 py-2 rounded-lg text-sm font-medium border hover:bg-white/5 transition" style="border-color: var(--border-subtle);" disabled>Exportar</button>
+      </div>
+    </div>
+
+    <!-- Summary Bar -->
+    <div id="summary-bar" class="glass border-b hidden px-6 py-3" style="border-color: var(--border-subtle);">
+      <div class="grid grid-cols-2 md:grid-cols-5 gap-4">
+        <div class="p-3 rounded-xl" style="background: var(--surface-subtle);">
+          <div class="text-2xl font-bold text-green-400" id="stat-installed">0</div>
+          <div class="text-[11px] text-muted-foreground">Instaladas</div>
+        </div>
+        <div class="p-3 rounded-xl" style="background: var(--surface-subtle);">
+          <div class="text-2xl font-bold text-blue-400" id="stat-available">0</div>
+          <div class="text-[11px] text-muted-foreground">En PATH</div>
+        </div>
+        <div class="p-3 rounded-xl" style="background: var(--surface-subtle);">
+          <div class="text-2xl font-bold text-red-400" id="stat-missing">0</div>
+          <div class="text-[11px] text-muted-foreground">Faltantes</div>
+        </div>
+        <div class="p-3 rounded-xl" style="background: var(--surface-subtle);">
+          <div class="text-2xl font-bold" id="stat-total" style="color: var(--accent);">0</div>
+          <div class="text-[11px] text-muted-foreground">Total</div>
+        </div>
+        <div class="p-3 rounded-xl" style="background: var(--surface-subtle);">
+          <div class="text-2xl font-bold" id="stat-duration" style="color: var(--text-muted);">0ms</div>
+          <div class="text-[11px] text-muted-foreground">Duración</div>
+        </div>
+      </div>
+      <div id="missing-recommended" class="mt-3 hidden">
+        <span class="text-xs font-medium text-muted-foreground mr-2">Recomendadas faltantes:</span>
+        <span id="missing-list" class="text-xs text-red-400"></span>
+      </div>
+    </div>
+
+    <!-- Main Content -->
+    <div class="flex-1 flex overflow-hidden">
+      <!-- Categories Sidebar -->
+      <aside id="categories-sidebar" class="w-56 glass border-r hidden flex flex-col" style="border-color: var(--border-subtle);">
+        <div class="p-3 border-b" style="border-color: var(--border-subtle);">
+          <span class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Categorías</span>
+        </div>
+        <nav id="categories-nav" class="flex-1 overflow-y-auto p-2 space-y-1">
+          <!-- Categories populated dynamically -->
+        </nav>
+        <div class="p-3 border-t" style="border-color: var(--border-subtle);">
+          <div class="flex items-center gap-2 text-[11px] text-muted-foreground">
+            <span class="w-2 h-2 rounded-full bg-green-400"></span> Instalado
+          </div>
+          <div class="flex items-center gap-2 text-[11px] text-muted-foreground mt-1">
+            <span class="w-2 h-2 rounded-full bg-blue-400"></span> En PATH
+          </div>
+          <div class="flex items-center gap-2 text-[11px] text-muted-foreground mt-1">
+            <span class="w-2 h-2 rounded-full bg-red-400"></span> No instalado
+          </div>
+        </div>
+      </aside>
+
+      <!-- Tools Grid -->
+      <main class="flex-1 overflow-y-auto p-6">
+        <div id="tools-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+          <!-- Tools populated dynamically -->
+        </div>
+        
+        <!-- Empty State -->
+        <div id="empty-state" class="flex flex-col items-center justify-center h-full text-center">
+          <svg class="w-24 h-24 mb-6 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <rect x="4" y="4" width="16" height="16" rx="4" stroke-width="1.5"/>
+            <path d="M10 12h4M10 16h4M10 20h2" stroke-width="1.5" stroke-linecap="round"/>
+            <circle cx="18" cy="8" r="3" stroke-width="1.5"/>
+          </svg>
+          <h2 class="text-2xl font-semibold mb-2">Escáner de Herramientas</h2>
+          <p class="text-muted-foreground mb-6 max-w-md">Haz clic en "Escanear sistema" para detectar herramientas de desarrollo, contenedores, lenguajes, bases de datos y utilidades instaladas en tu sistema.</p>
+          <button id="empty-scan-btn" class="px-6 py-3 rounded-xl text-sm font-semibold text-white" style="background: var(--accent);">Iniciar escaneo</button>
+        </div>
+        
+        <!-- Loading State -->
+        <div id="loading-state" class="hidden flex flex-col items-center justify-center h-full text-center">
+          <div class="w-16 h-16 border-4 border-accent/30 border-t-accent rounded-full animate-spin mb-6"></div>
+          <h2 class="text-xl font-semibold mb-2">Escaneando sistema...</h2>
+          <p class="text-muted-foreground" id="scan-status">Inicializando escáner</p>
+          <div class="w-64 h-2 mt-4 rounded-full overflow-hidden" style="background: var(--surface-subtle);">
+            <div id="scan-progress" class="h-full" style="background: var(--accent); width: 0%; transition: width 0.3s;"></div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Tool Detail Modal -->
+  <div id="tool-modal" class="fixed inset-0 hidden items-center justify-center z-50" style="background: rgba(0,0,0,0.7);">
+    <div class="glass w-full max-w-2xl mx-4 max-h-[80vh] rounded-xl overflow-hidden animate-in flex flex-col" style="border-color: var(--glass-border);">
+      <div class="p-4 border-b flex items-center justify-between" style="border-color: var(--border-subtle);">
+        <div class="flex items-center gap-3">
+          <div id="modal-tool-icon" class="w-10 h-10 rounded-xl flex items-center justify-center text-white font-bold" style="background: var(--accent);"></div>
+          <div>
+            <h3 id="modal-tool-name" class="font-semibold"></h3>
+            <p id="modal-tool-category" class="text-sm text-muted-foreground"></p>
+          </div>
+        </div>
+        <button id="modal-close" class="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-white/10 transition">✕</button>
+      </div>
+      <div class="flex-1 overflow-y-auto p-4 space-y-4">
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-medium text-muted-foreground mb-1">Versión</label>
+            <p id="modal-tool-version" class="font-mono text-sm">No detectada</p>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-muted-foreground mb-1">Estado</label>
+            <p id="modal-tool-status" class="font-mono text-sm"></p>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-muted-foreground mb-1">Ruta</label>
+            <p id="modal-tool-path" class="font-mono text-sm truncate">No disponible</p>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-muted-foreground mb-1">Detectado</label>
+            <p id="modal-tool-detected" class="font-mono text-sm"></p>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-muted-foreground mb-1">Descripción</label>
+          <p id="modal-tool-description" class="text-sm leading-relaxed"></p>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-muted-foreground mb-1">Capacidades</label>
+          <div id="modal-tool-capabilities" class="flex flex-wrap gap-1.5"></div>
+        </div>
+        <div id="modal-install-section" class="pt-4 border-t hidden" style="border-color: var(--border-subtle);">
+          <label class="block text-xs font-medium text-muted-foreground mb-1">Comando de instalación</label>
+          <div class="flex gap-2">
+            <code id="modal-install-cmd" class="flex-1 px-3 py-2 rounded-lg text-sm font-mono" style="background: var(--surface-subtle); border: 1px solid var(--border-subtle);"></code>
+            <button id="modal-install-btn" class="px-4 py-2 rounded-lg text-sm font-semibold text-white" style="background: var(--accent);">Instalar</button>
+          </div>
+        </div>
+        <div id="modal-homepage" class="hidden">
+          <label class="block text-xs font-medium text-muted-foreground mb-1">Sitio web</label>
+          <a id="modal-homepage-link" href="#" target="_blank" class="text-sm text-accent hover:underline"></a>
+        </div>
+      </div>
+      <div class="p-4 border-t flex justify-end gap-2" style="border-color: var(--border-subtle);">
+        <button id="modal-launch-btn" class="px-4 py-2 rounded-lg text-sm font-medium border hover:bg-white/5 transition" style="border-color: var(--border-subtle);">Lanzar</button>
+      </div>
+    </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2"></div>
+
+  <script type="module">
+    import { invoke } from '@tauri-apps/api/core';
+
+    // State
+    let scanResult = null;
+    let selectedCategory = 'all';
+    let currentTool = null;
+
+    // DOM
+    const toolsGrid = document.getElementById('tools-grid');
+    const categoriesNav = document.getElementById('categories-nav');
+    const emptyState = document.getElementById('empty-state');
+    const loadingState = document.getElementById('loading-state');
+    const summaryBar = document.getElementById('summary-bar');
+    const scanBtn = document.getElementById('btn-scan');
+    const scanSpinner = document.getElementById('scan-spinner');
+    const scanBtnText = document.getElementById('scan-btn-text');
+    const deepScanCheckbox = document.getElementById('deep-scan');
+    const exportBtn = document.getElementById('btn-export');
+    const emptyScanBtn = document.getElementById('empty-scan-btn');
+    const scanStatus = document.getElementById('scan-status');
+    const scanProgress = document.getElementById('scan-progress');
+    
+    const toolModal = document.getElementById('tool-modal');
+    const modalClose = document.getElementById('modal-close');
+    const modalInstallBtn = document.getElementById('modal-install-btn');
+    const modalLaunchBtn = document.getElementById('modal-launch-btn');
+    
+    const toastContainer = document.getElementById('toast-container');
+
+    // Category icons and colors
+    const categoryInfo = {
+      shell: { icon: '🐚', name: 'Shells', color: '#38bdf8' },
+      editor: { icon: '📝', name: 'Editores', color: '#a855f7' },
+      version_control: { icon: '📦', name: 'Control de Versiones', color: '#f59e0b' },
+      container: { icon: '📦', name: 'Contenedores', color: '#10b981' },
+      orchestration: { icon: '☸️', name: 'Orquestación', color: '#6366f1' },
+      language: { icon: '💻', name: 'Lenguajes', color: '#ec4899' },
+      package_manager: { icon: '📦', name: 'Gestores de Paquetes', color: '#f97316' },
+      build_tool: { icon: '🔨', name: 'Herramientas de Build', color: '#84cc16' },
+      database: { icon: '🗄️', name: 'Bases de Datos', color: '#06b6d4' },
+      cloud: { icon: '☁️', name: 'Nube', color: '#3b82f6' },
+      monitoring: { icon: '📊', name: 'Monitoreo', color: '#22c55e' },
+      network: { icon: '🌐', name: 'Red', color: '#0ea5e9' },
+      security: { icon: '🔐', name: 'Seguridad', color: '#ef4444' },
+      virtualization: { icon: '🖥️', name: 'Virtualización', color: '#8b5cf6' },
+      desktop: { icon: '🖥️', name: 'Escritorio', color: '#14b8a6' },
+      utility: { icon: '🔧', name: 'Utilidades', color: '#64748b' },
+      other: { icon: '❓', name: 'Otras', color: '#94a3b8' },
+    };
+
+    // Initialize
+    function init() {
+      setupEventListeners();
+    }
+
+    function setupEventListeners() {
+      scanBtn.onclick = startScan;
+      emptyScanBtn.onclick = startScan;
+      exportBtn.onclick = exportResults;
+      modalClose.onclick = closeToolModal;
+      modalInstallBtn.onclick = installCurrentTool;
+      modalLaunchBtn.onclick = launchCurrentTool;
+      
+      // Close modal on background click
+      toolModal.onclick = (e) => {
+        if (e.target === toolModal) closeToolModal();
+      };
+      
+      // Escape key
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeToolModal();
+      });
+    }
+
+    async function startScan() {
+      const deep = deepScanCheckbox.checked;
+      
+      // UI Loading state
+      emptyState.classList.add('hidden');
+      loadingState.classList.remove('hidden');
+      loadingState.classList.add('flex');
+      summaryBar.classList.add('hidden');
+      toolsGrid.innerHTML = '';
+      categoriesNav.innerHTML = '';
+      scanBtn.disabled = true;
+      scanSpinner.classList.remove('hidden');
+      scanBtnText.textContent = 'Escaneando...';
+      exportBtn.disabled = true;
+      
+      // Simulate progress updates
+      let progress = 0;
+      const progressInterval = setInterval(() => {
+        progress += Math.random() * 15;
+        if (progress > 90) progress = 90;
+        scanProgress.style.width = `${progress}%`;
+        scanStatus.textContent = `Analizando herramientas... ${Math.floor(progress)}%`;
+      }, 200);
+      
+      try {
+        const result = await invoke('scan_system_tools', { deep });
+        clearInterval(progressInterval);
+        scanProgress.style.width = '100%';
+        scanStatus.textContent = 'Completado';
+        
+        scanResult = result;
+        renderResults(result);
+        
+        // Show results
+        loadingState.classList.add('hidden');
+        loadingState.classList.remove('flex');
+        summaryBar.classList.remove('hidden');
+        exportBtn.disabled = false;
+        
+        showToast(`Escaneo completado: ${result.summary.installed} instaladas, ${result.summary.available_in_path} en PATH`, 'success');
+      } catch (e) {
+        clearInterval(progressInterval);
+        console.error('Scan failed:', e);
+        showToast('Error en el escaneo: ' + e.message, 'error');
+        loadingState.classList.add('hidden');
+        loadingState.classList.remove('flex');
+        emptyState.classList.remove('hidden');
+      } finally {
+        scanBtn.disabled = false;
+        scanSpinner.classList.add('hidden');
+        scanBtnText.textContent = 'Escanear sistema';
+      }
+    }
+
+    function renderResults(result) {
+      const { tools, categories, summary, scan_duration_ms } = result;
+      
+      // Update summary
+      document.getElementById('stat-installed').textContent = summary.installed;
+      document.getElementById('stat-available').textContent = summary.available_in_path;
+      document.getElementById('stat-missing').textContent = summary.missing_recommended.length;
+      document.getElementById('stat-total').textContent = summary.total_tools;
+      document.getElementById('stat-duration').textContent = `${scan_duration_ms}ms`;
+      
+      if (summary.missing_recommended.length > 0) {
+        document.getElementById('missing-recommended').classList.remove('hidden');
+        document.getElementById('missing-list').textContent = summary.missing_recommended.join(', ');
+      }
+      
+      // Render categories
+      renderCategories(categories);
+      
+      // Render tools (all by default)
+      renderTools(tools);
+    }
+
+    function renderCategories(categories) {
+      categoriesNav.innerHTML = '';
+      
+      // All category
+      const allBtn = createCategoryBtn('all', 'Todas', Object.values(categories).flat().length, '#0078d4', true);
+      categoriesNav.appendChild(allBtn);
+      
+      // Each category
+      Object.entries(categories).forEach(([cat, tools]) => {
+        const info = categoryInfo[cat] || categoryInfo.other;
+        const installed = tools.filter(t => t.is_installed).length;
+        const available = tools.filter(t => t.is_available && !t.is_installed).length;
+        const missing = tools.filter(t => !t.is_installed && !t.is_available).length;
+        
+        const btn = createCategoryBtn(cat, info.name, tools.length, info.color, false, installed, available, missing);
+        categoriesNav.appendChild(btn);
+      });
+    }
+
+    function createCategoryBtn(id, name, count, color, isActive, installed = 0, available = 0, missing = 0) {
+      const btn = document.createElement('button');
+      btn.className = `w-full px-3 py-2 rounded-lg text-left transition ${isActive ? 'bg-white/10' : 'hover:bg-white/5'} flex items-center gap-2`;
+      btn.dataset.category = id;
+      btn.innerHTML = `
+        <span class="w-2 h-2 rounded-full" style="background: ${color};"></span>
+        <span class="text-sm font-medium flex-1 truncate">${name}</span>
+        <span class="text-[10px] px-1.5 py-0.5 rounded" style="background: var(--surface-subtle);">${count}</span>
+      `;
+      
+      if (installed || available || missing) {
+        btn.innerHTML += `
+          <div class="flex items-center gap-1 ml-6 mt-1">
+            ${installed > 0 ? `<span class="w-1.5 h-1.5 rounded-full bg-green-400" title="${installed} instaladas"></span>` : ''}
+            ${available > 0 ? `<span class="w-1.5 h-1.5 rounded-full bg-blue-400" title="${available} en PATH"></span>` : ''}
+            ${missing > 0 ? `<span class="w-1.5 h-1.5 rounded-full bg-red-400" title="${missing} faltantes"></span>` : ''}
+          </div>
+        `;
+      }
+      
+      btn.onclick = () => {
+        selectedCategory = id;
+        categoriesNav.querySelectorAll('button').forEach(b => b.classList.toggle('bg-white/10', b.dataset.category === id));
+        filterTools();
+      };
+      
+      return btn;
+    }
+
+    function renderTools(tools) {
+      let filteredTools = tools;
+      if (selectedCategory !== 'all') {
+        filteredTools = tools.filter(t => t.category === selectedCategory);
+      }
+      
+      if (filteredTools.length === 0) {
+        toolsGrid.innerHTML = '<div class="col-span-full text-center py-12 text-muted-foreground">No hay herramientas en esta categoría</div>';
+        return;
+      }
+      
+      toolsGrid.innerHTML = filteredTools.map(tool => `
+        <div class="tool-card p-4 rounded-xl ${tool.is_installed ? 'installed' : (tool.is_available ? 'available' : 'missing')}" data-tool-name="${tool.name}">
+          <div class="flex items-start gap-3">
+            <div class="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 text-white font-bold text-lg" style="background: ${getCategoryColor(tool.category)};">
+              ${getCategoryIcon(tool.category)}
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center gap-2 mb-1">
+                <span class="text-sm font-semibold truncate">${tool.display_name}</span>
+                <span class="text-[10px] px-1.5 py-0.5 rounded ${tool.is_installed ? 'bg-green-400/20 text-green-400' : (tool.is_available ? 'bg-blue-400/20 text-blue-400' : 'bg-red-400/20 text-red-400')}">
+                  ${tool.is_installed ? 'Instalado' : (tool.is_available ? 'En PATH' : 'No instalado')}
+                </span>
+              </div>
+              <p class="text-[11px] text-muted-foreground truncate mb-2">${tool.description}</p>
+              <div class="flex items-center gap-2 text-[10px] text-muted-foreground">
+                ${tool.version ? `<span class="font-mono">${tool.version}</span>` : '<span class="text-slate-500">Versión no detectada</span>'}
+                ${tool.path ? `<span class="truncate max-w-[150px]">${tool.path}</span>` : ''}
+              </div>
+            </div>
+          </div>
+          <div class="mt-3 flex flex-wrap gap-1">
+            ${tool.capabilities.map(cap => `<span class="px-2 py-0.5 rounded text-[9px] font-medium" style="background: var(--surface-subtle); border: 1px solid var(--border-subtle);">${cap}</span>`).join('')}
+          </div>
+        </div>
+      `).join('');
+      
+      // Click handlers
+      toolsGrid.querySelectorAll('.tool-card').forEach(card => {
+        card.onclick = () => openToolModal(card.dataset.toolName);
+      });
+    }
+
+    function filterTools() {
+      if (!scanResult) return;
+      renderTools(scanResult.tools);
+    }
+
+    function getCategoryColor(category) {
+      return categoryInfo[category]?.color || '#64748b';
+    }
+
+    function getCategoryIcon(category) {
+      return categoryInfo[category]?.icon || '❓';
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // TOOL MODAL
+    // ─────────────────────────────────────────────────────────────────────────
+
+    function openToolModal(toolName) {
+      if (!scanResult) return;
+      const tool = scanResult.tools.find(t => t.name === toolName);
+      if (!tool) return;
+      
+      currentTool = tool;
+      
+      document.getElementById('modal-tool-icon').textContent = getCategoryIcon(tool.category);
+      document.getElementById('modal-tool-icon').style.background = getCategoryColor(tool.category);
+      document.getElementById('modal-tool-name').textContent = tool.display_name;
+      document.getElementById('modal-tool-category').textContent = categoryInfo[tool.category]?.name || tool.category;
+      document.getElementById('modal-tool-version').textContent = tool.version || 'No detectada';
+      document.getElementById('modal-tool-status').textContent = tool.is_installed ? 'Instalado ✓' : (tool.is_available ? 'Disponible en PATH' : 'No instalado');
+      document.getElementById('modal-tool-status').style.color = tool.is_installed ? '#22c55e' : (tool.is_available ? '#38bdf8' : '#ef4444');
+      document.getElementById('modal-tool-path').textContent = tool.path || 'No disponible';
+      document.getElementById('modal-tool-path').title = tool.path || '';
+      document.getElementById('modal-tool-detected').textContent = new Date(tool.detected_at).toLocaleString('es-ES');
+      document.getElementById('modal-tool-description').textContent = tool.description;
+      
+      const capsContainer = document.getElementById('modal-tool-capabilities');
+      capsContainer.innerHTML = tool.capabilities.map(cap => `
+        <span class="px-2 py-0.5 rounded text-[10px] font-medium" style="background: var(--surface-subtle); border: 1px solid var(--border-subtle);">${cap}</span>
+      `).join('');
+      
+      // Install section
+      const installSection = document.getElementById('modal-install-section');
+      const installCmd = document.getElementById('modal-install-cmd');
+      const installBtn = document.getElementById('modal-install-btn');
+      
+      if (!tool.is_installed && tool.install_command) {
+        installSection.classList.remove('hidden');
+        installCmd.textContent = tool.install_command;
+        installBtn.onclick = () => installTool(tool);
+      } else {
+        installSection.classList.add('hidden');
+      }
+      
+      // Homepage
+      const homepageDiv = document.getElementById('modal-homepage');
+      const homepageLink = document.getElementById('modal-homepage-link');
+      if (tool.homepage) {
+        homepageDiv.classList.remove('hidden');
+        homepageLink.href = tool.homepage;
+        homepageLink.textContent = tool.homepage;
+      } else {
+        homepageDiv.classList.add('hidden');
+      }
+      
+      // Launch button
+      modalLaunchBtn.onclick = () => launchTool(tool);
+      modalLaunchBtn.disabled = !tool.is_installed;
+      modalLaunchBtn.style.opacity = tool.is_installed ? '1' : '0.5';
+      
+      toolModal.classList.remove('hidden');
+      toolModal.classList.add('flex');
+    }
+
+    function closeToolModal() {
+      toolModal.classList.add('hidden');
+      toolModal.classList.remove('flex');
+      currentTool = null;
+    }
+
+    async function installTool(tool) {
+      if (!tool.install_command) return;
+      
+      modalInstallBtn.disabled = true;
+      modalInstallBtn.textContent = 'Instalando...';
+      
+      try {
+        const progress = await invoke('install_tool', { tool_name: tool.name });
+        showToast(`Instalación iniciada para ${tool.display_name}`, 'success');
+        // Re-scan after a delay
+        setTimeout(() => startScan(), 5000);
+      } catch (e) {
+        showToast('Error instalando: ' + e.message, 'error');
+      } finally {
+        modalInstallBtn.disabled = false;
+        modalInstallBtn.textContent = 'Instalar';
+      }
+    }
+
+    async function launchTool(tool) {
+      if (!tool.is_installed) return;
+      
+      try {
+        await invoke('launch_tool', { tool_name: tool.name, args: [] });
+        showToast(`Lanzando ${tool.display_name}`, 'info');
+      } catch (e) {
+        showToast('Error lanzando: ' + e.message, 'error');
+      }
+    }
+
+    function installCurrentTool() {
+      if (currentTool) installTool(currentTool);
+    }
+
+    function launchCurrentTool() {
+      if (currentTool) launchTool(currentTool);
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // EXPORT
+    // ─────────────────────────────────────────────────────────────────────────
+
+    function exportResults() {
+      if (!scanResult) return;
+      
+      const exportData = {
+        scanned_at: scanResult.scanned_at,
+        scan_duration_ms: scanResult.scan_duration_ms,
+        summary: scanResult.summary,
+        tools: scanResult.tools.map(t => ({
+          name: t.name,
+          display_name: t.display_name,
+          category: t.category,
+          version: t.version,
+          path: t.path,
+          is_installed: t.is_installed,
+          is_available: t.is_available,
+          capabilities: t.capabilities,
+          install_command: t.install_command,
+        })),
+      };
+      
+      const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `mks-tool-scan-${new Date().toISOString().split('T')[0]}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      
+      showToast('Resultados exportados', 'success');
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // TOAST
+    // ─────────────────────────────────────────────────────────────────────────
+
+    function showToast(message, type = 'info') {
+      const toast = document.createElement('div');
+      toast.className = 'px-4 py-2 rounded-lg text-sm font-medium animate-in';
+      toast.style.background = 'var(--glass-bg)';
+      toast.style.border = '1px solid var(--glass-border)';
+      toast.style.color = 'var(--text-main)';
+      toast.style.boxShadow = '0 14px 34px rgba(0,0,0,0.35)';
+      toast.textContent = message;
+      toastContainer.appendChild(toast);
+      setTimeout(() => toast.remove(), 3000);
+    }
+
+    // Initialize
+    init();
+  </script>
+</body>
+</html>

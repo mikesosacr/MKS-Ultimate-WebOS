@@ -1,0 +1,181 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <!-- MKS Desktop Ultimate - WiX Installer Template -->
+  <!-- This is the main WiX source file for MSI installer -->
+
+  <Product Id="*" 
+           Name="MKS Desktop Ultimate" 
+           Language="3082" 
+           Version="1.0.0" 
+           Manufacturer="MKS Desktop" 
+           UpgradeCode="PUT-YOUR-UPGRADE-CODE-HERE">
+    
+    <Package InstallerVersion="500" 
+             Compressed="yes" 
+             InstallScope="perMachine" 
+             Platform="x64" 
+             Description="MKS Desktop Ultimate - Aero Glass + Fluent + Zorin 18.1" 
+             Comments="Entorno de escritorio nativo multiplataforma" 
+             Manufacturer="MKS Desktop" 
+             InstallPrivileges="elevated" 
+             AdminImage="yes" />
+    
+    <MajorUpgrade DowngradeErrorMessage="Ya hay una versión más reciente instalada." 
+                  Schedule="afterInstallInitialize" />
+    
+    <MediaTemplate EmbedCab="yes" />
+    
+    <!-- UI -->
+    <UIRef Id="WixUI_Advanced" />
+    <UIRef Id="WixUI_ErrorProgressText" />
+    
+    <!-- Properties -->
+    <Property Id="WIXUI_INSTALLDIR" Value="INSTALLFOLDER" />
+    <Property Id="APPLICATIONROOTDIRECTORY" Value="[ProgramFiles64Folder]MKS Desktop" />
+    <Property Id="DESKTOPSHORTCUT" Value="1" />
+    <Property Id="STARTMENUSHORTCUT" Value="1" />
+    <Property Id="AUTOSTART" Value="0" />
+    
+    <!-- Feature Tree -->
+    <Feature Id="MainApplication" Title="MKS Desktop Ultimate" Level="1">
+      <ComponentGroupRef Id="MKSDesktopComponents" />
+      <ComponentRef Id="DesktopShortcut" />
+      <ComponentRef Id="StartMenuShortcut" />
+      <ComponentRef Id="AutoStartComponent" />
+      <ComponentRef Id="ProtocolHandler" />
+      <ComponentRef Id="FileAssociation" />
+    </Feature>
+    
+    <!-- Custom Actions -->
+    <CustomAction Id="SetInstallFolder" Property="INSTALLFOLDER" Value="[ProgramFiles64Folder]MKS Desktop" />
+    <InstallExecuteSequence>
+      <Custom Action="SetInstallFolder" After="CostFinalize">NOT INSTALLFOLDER</Custom>
+    </InstallExecuteSequence>
+    
+  </Product>
+
+  <!-- Fragment for Components -->
+  <Fragment>
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramFiles64Folder">
+        <Directory Id="INSTALLFOLDER" Name="MKS Desktop" />
+      </Directory>
+      <Directory Id="ProgramMenuFolder">
+        <Directory Id="ApplicationProgramsFolder" Name="MKS Desktop" />
+      </Directory>
+      <Directory Id="DesktopFolder" Name="Desktop" />
+    </Directory>
+  </Fragment>
+
+  <!-- Component Group -->
+  <Fragment>
+    <ComponentGroup Id="MKSDesktopComponents" Directory="INSTALLFOLDER">
+      <!-- Main Executable -->
+      <Component Id="MainExecutable" Guid="PUT-GUID-HERE" Win64="yes">
+        <File Id="mks-desktop.exe" Source="mks-desktop.exe" KeyPath="yes" Vital="yes" />
+      </Component>
+      
+      <!-- Icon -->
+      <Component Id="AppIcon" Guid="PUT-GUID-HERE" Win64="yes">
+        <File Id="icon.ico" Source="icon.ico" KeyPath="yes" />
+      </Component>
+      
+      <!-- Resources -->
+      <Component Id="Resources" Guid="PUT-GUID-HERE" Win64="yes">
+        <CreateFolder />
+        <!-- Add resource files here -->
+      </Component>
+      
+      <!-- Uninstaller -->
+      <Component Id="Uninstaller" Guid="PUT-GUID-HERE" Win64="yes">
+        <File Id="uninstall.exe" Source="uninstall.exe" KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+  </Fragment>
+
+  <!-- Shortcuts -->
+  <Fragment>
+    <!-- Desktop Shortcut -->
+    <Component Id="DesktopShortcut" Directory="DesktopFolder" Guid="PUT-GUID-HERE">
+      <Condition><![CDATA[DESKTOPSHORTCUT = 1]]></Condition>
+      <Shortcut Id="DesktopShortcut" 
+                Name="MKS Desktop Ultimate" 
+                Description="Aero Glass + Fluent + Zorin 18.1 Native Desktop" 
+                Target="[INSTALLFOLDER]mks-desktop.exe" 
+                Icon="icon.ico" 
+                WorkingDirectory="INSTALLFOLDER" />
+      <RegistryValue Root="HKCU" Key="Software\MKS Desktop\Shortcuts" Name="Desktop" Value="1" Type="integer" KeyPath="yes" />
+      <RemoveFolder Id="DesktopFolder" On="uninstall" />
+    </Component>
+    
+    <!-- Start Menu Shortcut -->
+    <Component Id="StartMenuShortcut" Directory="ApplicationProgramsFolder" Guid="PUT-GUID-HERE">
+      <Condition><![CDATA[STARTMENUSHORTCUT = 1]]></Condition>
+      <Shortcut Id="StartMenuShortcut" 
+                Name="MKS Desktop Ultimate" 
+                Description="Aero Glass + Fluent + Zorin 18.1 Native Desktop" 
+                Target="[INSTALLFOLDER]mks-desktop.exe" 
+                Icon="icon.ico" 
+                WorkingDirectory="INSTALLFOLDER" />
+      <Shortcut Id="UninstallShortcut" 
+                Name="Desinstalar MKS Desktop" 
+                Target="[INSTALLFOLDER]uninstall.exe" 
+                Icon="icon.ico" 
+                WorkingDirectory="INSTALLFOLDER" />
+      <RemoveFolder Id="ApplicationProgramsFolder" On="uninstall" />
+      <RegistryValue Root="HKCU" Key="Software\MKS Desktop\Shortcuts" Name="StartMenu" Value="1" Type="integer" KeyPath="yes" />
+    </Component>
+    
+    <!-- Auto-start -->
+    <Component Id="AutoStartComponent" Directory="INSTALLFOLDER" Guid="PUT-GUID-HERE">
+      <Condition><![CDATA[AUTOSTART = 1]]></Condition>
+      <RegistryValue Root="HKCU" Key="Software\Microsoft\Windows\CurrentVersion\Run" Name="MKS Desktop" Value="&quot;[INSTALLFOLDER]mks-desktop.exe&quot; --minimized" Type="string" KeyPath="yes" />
+    </Component>
+  </Fragment>
+
+  <!-- Protocol Handler -->
+  <Fragment>
+    <Component Id="ProtocolHandler" Directory="INSTALLFOLDER" Guid="PUT-GUID-HERE">
+      <RegistryKey Root="HKLM" Key="Software\Classes\mks-desktop">
+        <RegistryValue Type="string" Value="URL:MKS Desktop Protocol" />
+        <RegistryValue Name="URL Protocol" Type="string" Value="" />
+        <RegistryKey Key="DefaultIcon">
+          <RegistryValue Type="string" Value="[INSTALLFOLDER]icon.ico" />
+        </RegistryKey>
+        <RegistryKey Key="shell">
+          <RegistryKey Key="open">
+            <RegistryKey Key="command">
+              <RegistryValue Type="string" Value="&quot;[INSTALLFOLDER]mks-desktop.exe&quot; &quot;%1&quot;" />
+            </RegistryKey>
+          </RegistryKey>
+        </RegistryKey>
+      </RegistryKey>
+    </Component>
+  </Fragment>
+
+  <!-- File Association -->
+  <Fragment>
+    <Component Id="FileAssociation" Directory="INSTALLFOLDER" Guid="PUT-GUID-HERE">
+      <!-- .mks extension -->
+      <RegistryKey Root="HKLM" Key="Software\Classes\.mks">
+        <RegistryValue Type="string" Value="MKSDesktopFile" />
+        <RegistryValue Name="Content Type" Type="string" Value="application/x-mks-desktop" />
+      </RegistryKey>
+      
+      <RegistryKey Root="HKLM" Key="Software\Classes\MKSDesktopFile">
+        <RegistryValue Type="string" Value="Archivo MKS Desktop" />
+        <RegistryKey Key="DefaultIcon">
+          <RegistryValue Type="string" Value="[INSTALLFOLDER]icon.ico" />
+        </RegistryKey>
+        <RegistryKey Key="shell">
+          <RegistryKey Key="open">
+            <RegistryKey Key="command">
+              <RegistryValue Type="string" Value="&quot;[INSTALLFOLDER]mks-desktop.exe&quot; &quot;%1&quot;" />
+            </RegistryKey>
+          </RegistryKey>
+        </RegistryKey>
+      </RegistryKey>
+    </Component>
+  </Fragment>
+
+</Wix>

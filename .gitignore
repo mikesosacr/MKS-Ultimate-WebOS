@@ -1,0 +1,65 @@
+# Dependencies
+node_modules/
+target/
+dist/
+build/
+.vite/
+
+# Rust
+Cargo.lock
+*.rs.bk
+**/*.rs.bk
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Environment / Secrets
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+*.pfx
+*.p12
+
+# Tauri build artifacts
+src-tauri/target/
+src-tauri/gen/
+src-tauri/*.app
+src-tauri/*.appimage
+src-tauri/*.AppImage
+src-tauri/*.deb
+src-tauri/*.rpm
+src-tauri/*.snap
+src-tauri/*.msi
+src-tauri/*.exe
+src-tauri/*.dmg
+src-tauri/*.pkg
+
+# Installers output
+dist-installers/
+installers/
+
+# Tests
+coverage/
+.nyc_output/
+*.lcov
+
+# Misc
+.vercel
+.netlify
+*.tsbuildinfo

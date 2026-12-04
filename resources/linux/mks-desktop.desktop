@@ -1,0 +1,37 @@
+[Desktop Entry]
+Type=Application
+Name=MKS Desktop Ultimate
+GenericName=Entorno de Escritorio
+Comment=Aero Glass + Fluent + Zorin 18.1 Native Desktop Environment
+Exec=mks-desktop %U
+Icon=mks-desktop
+Terminal=false
+Categories=Utility;Development;System;
+StartupNotify=true
+StartupWMClass=MKS Desktop
+MimeType=x-scheme-handler/mks-desktop;application/x-mks-desktop;
+Actions=new-window;new-terminal;new-browser;ssh-manager;tool-scanner;installer;
+
+[Desktop Action new-window]
+Name=Nueva Ventana
+Exec=mks-desktop --new-window
+
+[Desktop Action new-terminal]
+Name=Nueva Terminal
+Exec=mks-desktop --new-terminal
+
+[Desktop Action new-browser]
+Name=Nuevo Navegador
+Exec=mks-desktop --new-browser
+
+[Desktop Action ssh-manager]
+Name=Gestor SSH
+Exec=mks-desktop --ssh-manager
+
+[Desktop Action tool-scanner]
+Name=Escáner de Herramientas
+Exec=mks-desktop --tool-scanner
+
+[Desktop Action installer]
+Name=Instalador
+Exec=mks-desktop --installer

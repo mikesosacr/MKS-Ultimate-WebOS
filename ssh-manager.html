@@ -1,0 +1,963 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gestor SSH — MKS Desktop</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      --accent: #0078d4;
+      --accent-soft: rgba(0, 120, 212, 0.22);
+      --accent-glow: rgba(56, 189, 248, 0.55);
+      --glass-bg: rgba(17, 24, 39, 0.95);
+      --glass-border: rgba(148, 197, 255, 0.28);
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --surface-subtle: rgba(255, 255, 255, 0.05);
+      --surface-hover: rgba(255, 255, 255, 0.10);
+      --border-subtle: rgba(255, 255, 255, 0.12);
+    }
+    
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; font-family: 'Inter', system-ui, sans-serif; color: var(--text-main); background: #0f172a; }
+    
+    .glass { background: var(--glass-bg); backdrop-filter: blur(24px) saturate(165%); border: 1px solid var(--glass-border); }
+    
+    input, select, textarea { background: var(--surface-subtle); border: 1px solid var(--border-subtle); color: var(--text-main); }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+    
+    ::-webkit-scrollbar { width: 8px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148,163,184,0.4); border-radius: 4px; border: 2px solid transparent; background-clip: content-box; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(148,163,184,0.7); }
+    * { scrollbar-width: thin; scrollbar-color: rgba(148,163,184,0.4) transparent; }
+    
+    .tab-btn { transition: all 0.14s ease; }
+    .tab-btn:hover { background: var(--surface-hover); }
+    .tab-btn.active { background: var(--accent-soft); border-bottom: 2px solid var(--accent); }
+    
+    .tree-item { transition: background 0.1s; }
+    .tree-item:hover { background: var(--surface-hover); }
+    .tree-item.selected { background: var(--accent-soft); border-left: 2px solid var(--accent); }
+    
+    @keyframes slideUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .animate-in { animation: slideUp 0.16s ease-out; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .animate-spin { animation: spin 1s linear infinite; }
+  </style>
+</head>
+<body>
+  <div class="h-full flex flex-col">
+    <!-- Header -->
+    <div class="glass border-b flex items-center justify-between px-4 py-3" style="border-color: var(--border-subtle);">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl flex items-center justify-center text-white font-bold" style="background: var(--accent);">SSH</div>
+        <div>
+          <h1 class="text-lg font-semibold">Gestor SSH</h1>
+          <p class="text-[11px] text-muted-foreground">Conexiones a VPS Ubuntu y servidores remotos</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="btn-test-all" class="px-3 py-1.5 rounded-lg text-xs font-medium border hover:bg-white/5 transition" style="border-color: var(--border-subtle);">Probar todas</button>
+        <button id="btn-import" class="px-3 py-1.5 rounded-lg text-xs font-medium border hover:bg-white/5 transition" style="border-color: var(--border-subtle);">Importar</button>
+        <button id="btn-export" class="px-3 py-1.5 rounded-lg text-xs font-medium border hover:bg-white/5 transition" style="border-color: var(--border-subtle);">Exportar</button>
+        <button id="btn-add-host" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-white" style="background: var(--accent);">Nueva conexión</button>
+      </div>
+    </div>
+
+    <!-- Main Content -->
+    <div class="flex-1 flex overflow-hidden">
+      <!-- Sidebar - Hosts List -->
+      <aside class="w-72 glass border-r flex flex-col" style="border-color: var(--border-subtle);">
+        <div class="p-3 border-b flex items-center justify-between" style="border-color: var(--border-subtle);">
+          <span class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Conexiones guardadas</span>
+          <span id="host-count" class="text-[11px] px-2 py-0.5 rounded bg-white/5">0</span>
+        </div>
+        <div id="hosts-list" class="flex-1 overflow-y-auto p-2">
+          <div id="empty-state" class="flex flex-col items-center justify-center h-full text-center p-8 text-muted-foreground">
+            <svg class="w-16 h-16 mb-4 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <rect x="5" y="5" width="14" height="14" rx="4" stroke-width="1.5"/>
+              <path d="M10 12h4M10 16h4M10 20h2" stroke-width="1.5" stroke-linecap="round"/>
+              <circle cx="18" cy="8" r="3" stroke-width="1.5"/>
+            </svg>
+            <p class="text-sm mb-1">No hay conexiones SSH</p>
+            <p class="text-[11px]">Haz clic en "Nueva conexión" para empezar</p>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Main Panel -->
+      <div class="flex-1 flex flex-col overflow-hidden">
+        <!-- Host Detail / Connection Panel -->
+        <div id="host-detail" class="flex-1 flex flex-col hidden">
+          <div class="glass border-b p-4" style="border-color: var(--border-subtle);">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-3">
+                <div id="host-status-indicator" class="w-3 h-3 rounded-full"></div>
+                <div>
+                  <h2 id="host-detail-name" class="font-semibold"></h2>
+                  <p id="host-detail-connection" class="text-sm text-muted-foreground"></p>
+                </div>
+              </div>
+              <div class="flex items-center gap-2">
+                <button id="btn-connect" class="px-4 py-2 rounded-lg text-sm font-semibold text-white" style="background: var(--accent);">Conectar</button>
+                <button id="btn-edit-host" class="px-3 py-2 rounded-lg text-sm font-medium border hover:bg-white/5 transition" style="border-color: var(--border-subtle);">Editar</button>
+                <button id="btn-delete-host" class="px-3 py-2 rounded-lg text-sm font-medium text-red-400 hover:bg-red-500/10 transition" style="border-color: var(--border-subtle);">Eliminar</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tabs for Terminal / SFTP / Tunnel -->
+          <div class="glass border-b" style="border-color: var(--border-subtle);">
+            <div class="flex gap-1 px-2 py-1" id="detail-tabs">
+              <button class="tab-btn px-3 py-1.5 rounded-lg text-sm font-medium active" data-tab="terminal">Terminal</button>
+              <button class="tab-btn px-3 py-1.5 rounded-lg text-sm font-medium" data-tab="sftp">SFTP</button>
+              <button class="tab-btn px-3 py-1.5 rounded-lg text-sm font-medium" data-tab="tunnels">Túneles</button>
+            </div>
+          </div>
+
+          <!-- Tab Panels -->
+          <div class="flex-1 overflow-hidden" id="tab-panels">
+            <!-- Terminal Tab -->
+            <div id="panel-terminal" class="tab-panel flex flex-col h-full">
+              <div class="p-3 border-b flex items-center gap-2" style="border-color: var(--border-subtle);">
+                <span class="text-[11px] font-mono text-green-400" id="terminal-prompt">usuario@host:~$</span>
+                <input id="terminal-input" type="text" class="flex-1 bg-transparent outline-none text-sm font-mono" placeholder="Escribe un comando..." spellcheck="false" />
+                <button id="btn-send-cmd" class="px-3 py-1.5 rounded-lg text-xs font-medium text-white" style="background: var(--accent);">Enviar</button>
+              </div>
+              <div id="terminal-output" class="flex-1 overflow-y-auto p-3 font-mono text-sm leading-relaxed selectable-text" style="background: #070b14;">
+                <div class="text-muted-foreground">Selecciona un host y haz clic en "Conectar" para iniciar una sesión SSH.</div>
+              </div>
+            </div>
+
+            <!-- SFTP Tab -->
+            <div id="panel-sftp" class="tab-panel hidden h-full flex flex-col">
+              <div class="p-3 border-b flex items-center justify-between" style="border-color: var(--border-subtle);">
+                <div class="flex items-center gap-2">
+                  <button id="sftp-up" class="px-3 py-1.5 rounded-lg text-xs font-medium border hover:bg-white/5 transition" style="border-color: var(--border-subtle);" title="Subir directorio">↑ Subir</button>
+                  <input id="sftp-path" type="text" class="flex-1 px-3 py-1.5 rounded-lg text-xs font-mono border outline-none" style="background: var(--surface-subtle); border-color: var(--border-subtle);" readonly />
+                </div>
+                <div class="flex items-center gap-2">
+                  <button id="sftp-download" class="px-3 py-1.5 rounded-lg text-xs font-medium border hover:bg-white/5 transition disabled:opacity-40" style="border-color: var(--border-subtle);" disabled title="Descargar">⬇ Descargar</button>
+                  <button id="sftp-upload" class="px-3 py-1.5 rounded-lg text-xs font-medium border hover:bg-white/5 transition" style="border-color: var(--border-subtle);" title="Subir archivo">⬆ Subir</button>
+                  <button id="sftp-new-file" class="px-3 py-1.5 rounded-lg text-xs font-medium border hover:bg-white/5 transition" style="border-color: var(--border-subtle);" title="Nuevo archivo">📄</button>
+                  <button id="sftp-new-dir" class="px-3 py-1.5 rounded-lg text-xs font-medium border hover:bg-white/5 transition" style="border-color: var(--border-subtle);" title="Nueva carpeta">📁</button>
+                  <button id="sftp-delete" class="px-3 py-1.5 rounded-lg text-xs font-medium text-red-400 hover:bg-red-500/10 transition disabled:opacity-40" style="border-color: var(--border-subtle);" disabled title="Eliminar">🗑</button>
+                  <button id="sftp-refresh" class="px-3 py-1.5 rounded-lg text-xs font-medium border hover:bg-white/5 transition" style="border-color: var(--border-subtle);" title="Actualizar">↻</button>
+                </div>
+              </div>
+              <div id="sftp-grid" class="flex-1 overflow-y-auto p-3 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2"></div>
+            </div>
+
+            <!-- Tunnels Tab -->
+            <div id="panel-tunnels" class="tab-panel hidden h-full p-6">
+              <div class="flex items-center justify-between mb-4">
+                <h3 class="font-semibold">Túneles SSH / Port Forwarding</h3>
+                <button id="btn-add-tunnel" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-white" style="background: var(--accent);">Añadir túnel</button>
+              </div>
+              <div class="glass rounded-xl p-4" style="border-color: var(--border-subtle);">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                  <div>
+                    <label class="block text-xs font-medium mb-1">Túnel Local (Local Forward)</label>
+                    <p class="text-[11px] text-muted-foreground mb-2">Accede a un servicio remoto como si fuera local: <code class="bg-white/5 px-1.5 py-0.5 rounded">ssh -L 8080:localhost:80 user@host</code></p>
+                    <div class="grid grid-cols-3 gap-2">
+                      <input id="local-port" type="number" placeholder="Puerto local" class="px-3 py-2 rounded-lg text-sm border" style="background: var(--surface-subtle); border-color: var(--border-subtle);" min="1" max="65535" />
+                      <input id="remote-host-tunnel" type="text" placeholder="Host remoto (ej: localhost)" class="px-3 py-2 rounded-lg text-sm border" style="background: var(--surface-subtle); border-color: var(--border-subtle);" />
+                      <input id="remote-port-tunnel" type="number" placeholder="Puerto remoto" class="px-3 py-2 rounded-lg text-sm border" style="background: var(--surface-subtle); border-color: var(--border-subtle);" min="1" max="65535" />
+                    </div>
+                  </div>
+                  <div>
+                    <label class="block text-xs font-medium mb-1">Túnel Remoto (Remote Forward)</label>
+                    <p class="text-[11px] text-muted-foreground mb-2">Expone un servicio local al servidor remoto: <code class="bg-white/5 px-1.5 py-0.5 rounded">ssh -R 8080:localhost:3000 user@host</code></p>
+                    <div class="grid grid-cols-3 gap-2">
+                      <input id="remote-port-r" type="number" placeholder="Puerto remoto" class="px-3 py-2 rounded-lg text-sm border" style="background: var(--surface-subtle); border-color: var(--border-subtle);" min="1" max="65535" />
+                      <input id="local-host-r" type="text" placeholder="Host local (ej: localhost)" class="px-3 py-2 rounded-lg text-sm border" style="background: var(--surface-subtle); border-color: var(--border-subtle);" />
+                      <input id="local-port-r" type="number" placeholder="Puerto local" class="px-3 py-2 rounded-lg text-sm border" style="background: var(--surface-subtle); border-color: var(--border-subtle);" min="1" max="65535" />
+                    </div>
+                  </div>
+                </div>
+                <div id="active-tunnels" class="space-y-2">
+                  <p class="text-[11px] text-muted-foreground text-center py-4">No hay túneles activos</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Welcome State -->
+        <div id="welcome-state" class="flex-1 flex flex-col items-center justify-center p-8 text-center">
+          <svg class="w-24 h-24 mb-6 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <rect x="5" y="5" width="14" height="14" rx="4" stroke-width="1.5"/>
+            <path d="M10 12h4M10 16h4M10 20h2" stroke-width="1.5" stroke-linecap="round"/>
+            <circle cx="18" cy="8" r="3" stroke-width="1.5"/>
+          </svg>
+          <h2 class="text-2xl font-semibold mb-2">Gestor SSH</h2>
+          <p class="text-muted-foreground mb-6 max-w-md">Administra tus conexiones a servidores VPS Ubuntu, ejecuta comandos remotos, transfiere archivos por SFTP y configura túneles SSH.</p>
+          <button id="welcome-add-host" class="px-6 py-3 rounded-xl text-sm font-semibold text-white" style="background: var(--accent);">Crear primera conexión</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add/Edit Host Modal -->
+  <div id="host-modal" class="fixed inset-0 hidden items-center justify-center z-50" style="background: rgba(0,0,0,0.7);">
+    <div class="glass w-full max-w-md mx-4 rounded-xl overflow-hidden animate-in" style="border-color: var(--glass-border);">
+      <div class="p-4 border-b flex items-center justify-between" style="border-color: var(--border-subtle);">
+        <h3 id="modal-title" class="font-semibold">Nueva conexión SSH</h3>
+        <button id="modal-close" class="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-white/10 transition">✕</button>
+      </div>
+      <form id="host-form" class="p-4 space-y-4">
+        <div>
+          <label class="block text-xs font-medium mb-1">Nombre de la conexión</label>
+          <input name="name" type="text" placeholder="Mi VPS Ubuntu" class="w-full px-3 py-2 rounded-lg text-sm border" required />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium mb-1">Host / IP</label>
+            <input name="host" type="text" placeholder="192.168.1.100" class="w-full px-3 py-2 rounded-lg text-sm border" required />
+          </div>
+          <div>
+            <label class="block text-xs font-medium mb-1">Puerto</label>
+            <input name="port" type="number" value="22" placeholder="22" class="w-full px-3 py-2 rounded-lg text-sm border" min="1" max="65535" required />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-medium mb-1">Usuario</label>
+          <input name="username" type="text" placeholder="ubuntu" class="w-full px-3 py-2 rounded-lg text-sm border" required />
+        </div>
+        <div>
+          <label class="block text-xs font-medium mb-1">Autenticación</label>
+          <div class="flex gap-4">
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input name="auth_type" type="radio" value="key" checked class="accent-accent" />
+              <span class="text-sm">Llave SSH</span>
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input name="auth_type" type="radio" value="password" class="accent-accent" />
+              <span class="text-sm">Contraseña</span>
+            </label>
+          </div>
+        </div>
+        <div id="key-fields">
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-medium mb-1">Ruta de la llave privada</label>
+              <input name="key_path" type="text" placeholder="~/.ssh/id_ed25519" class="w-full px-3 py-2 rounded-lg text-sm border" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium mb-1">Passphrase (opcional)</label>
+              <input name="key_passphrase" type="password" placeholder="Passphrase" class="w-full px-3 py-2 rounded-lg text-sm border" />
+            </div>
+          </div>
+        </div>
+        <div id="password-fields" class="hidden">
+          <label class="block text-xs font-medium mb-1">Contraseña</label>
+          <input name="password" type="password" placeholder="Contraseña SSH" class="w-full px-3 py-2 rounded-lg text-sm border" />
+        </div>
+        <div class="flex items-center gap-2">
+          <label class="flex items-center gap-2 cursor-pointer text-sm">
+            <input name="forward_agent" type="checkbox" class="accent-accent" />
+            Forward Agent
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer text-sm">
+            <input name="forward_x11" type="checkbox" class="accent-accent" />
+            Forward X11
+          </label>
+        </div>
+        <div class="pt-4 border-t flex justify-end gap-2" style="border-color: var(--border-subtle);">
+          <button type="button" id="btn-test-connection" class="px-4 py-2 rounded-lg text-sm font-medium border hover:bg-white/5 transition" style="border-color: var(--border-subtle);">Probar conexión</button>
+          <button type="submit" class="px-4 py-2 rounded-lg text-sm font-semibold text-white" style="background: var(--accent);">Guardar</button>
+        </div>
+      </form>
+    </div>
+
+  <!-- Upload File Modal -->
+  <div id="upload-modal" class="fixed inset-0 hidden items-center justify-center z-50" style="background: rgba(0,0,0,0.7);">
+    <div class="glass w-full max-w-md mx-4 rounded-xl overflow-hidden animate-in">
+      <div class="p-4 border-b flex items-center justify-between" style="border-color: var(--border-subtle);">
+        <h3 class="font-semibold">Subir archivo</h3>
+        <button id="upload-close" class="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-white/10 transition">✕</button>
+      </div>
+      <div class="p-4 space-y-4">
+        <div>
+          <label class="block text-xs font-medium mb-1">Archivo local</label>
+          <input id="upload-file" type="file" class="w-full px-3 py-2 rounded-lg text-sm border" style="background: var(--surface-subtle); border-color: var(--border-subtle);" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium mb-1">Ruta remota</label>
+          <input id="upload-remote-path" type="text" placeholder="/home/usuario/" class="w-full px-3 py-2 rounded-lg text-sm border" style="background: var(--surface-subtle); border-color: var(--border-subtle);" />
+        </div>
+        <div class="pt-4 border-t flex justify-end gap-2" style="border-color: var(--border-subtle);">
+          <button id="upload-cancel" class="px-4 py-2 rounded-lg text-sm font-medium border hover:bg-white/5 transition" style="border-color: var(--border-subtle);">Cancelar</button>
+          <button id="upload-confirm" class="px-4 py-2 rounded-lg text-sm font-semibold text-white" style="background: var(--accent);">Subir</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2"></div>
+
+  <script type="module">
+    import { invoke, listen } from '@tauri-apps/api/core';
+
+    // State
+    let hosts = [];
+    let selectedHostId = null;
+    let currentSessionId = null;
+    let currentSftpPath = '/home/ubuntu';
+    let sftpSelection = null;
+
+    // DOM Elements
+    const hostsList = document.getElementById('hosts-list');
+    const hostCount = document.getElementById('host-count');
+    const hostDetail = document.getElementById('host-detail');
+    const welcomeState = document.getElementById('welcome-state');
+    const emptyState = document.getElementById('empty-state');
+    
+    const hostModal = document.getElementById('host-modal');
+    const modalTitle = document.getElementById('modal-title');
+    const hostForm = document.getElementById('host-form');
+    const keyFields = document.getElementById('key-fields');
+    const passwordFields = document.getElementById('password-fields');
+    
+    const uploadModal = document.getElementById('upload-modal');
+    const uploadFile = document.getElementById('upload-file');
+    const uploadRemotePath = document.getElementById('upload-remote-path');
+    
+    const detailTabs = document.getElementById('detail-tabs');
+    const tabPanels = document.getElementById('tab-panels');
+    
+    const terminalOutput = document.getElementById('terminal-output');
+    const terminalInput = document.getElementById('terminal-input');
+    const terminalPrompt = document.getElementById('terminal-prompt');
+    
+    const sftpGrid = document.getElementById('sftp-grid');
+    const sftpPath = document.getElementById('sftp-path');
+    const sftpUp = document.getElementById('sftp-up');
+    
+    const toastContainer = document.getElementById('toast-container');
+
+    // Initialize
+    async function init() {
+      await loadHosts();
+      setupEventListeners();
+    }
+
+    function setupEventListeners() {
+      // Host modal
+      document.getElementById('btn-add-host').onclick = () => openHostModal();
+      document.getElementById('welcome-add-host').onclick = () => openHostModal();
+      document.getElementById('modal-close').onclick = () => closeHostModal();
+      document.getElementById('btn-test-connection').onclick = testConnection;
+      hostForm.onsubmit = saveHost;
+      
+      // Auth type change
+      hostForm.auth_type.forEach(radio => {
+        radio.onchange = () => {
+          const isKey = radio.value === 'key';
+          keyFields.classList.toggle('hidden', !isKey);
+          passwordFields.classList.toggle('hidden', isKey);
+        };
+      });
+
+      // Upload modal
+      document.getElementById('upload-close').onclick = () => closeUploadModal();
+      document.getElementById('upload-cancel').onclick = () => closeUploadModal();
+      document.getElementById('upload-confirm').onclick = confirmUpload;
+
+      // Host detail actions
+      document.getElementById('btn-connect').onclick = connectToHost;
+      document.getElementById('btn-edit-host').onclick = () => openHostModal(selectedHostId);
+      document.getElementById('btn-delete-host').onclick = deleteHost;
+
+      // Detail tabs
+      detailTabs.querySelectorAll('button').forEach(btn => {
+        btn.onclick = () => switchDetailTab(btn.dataset.tab);
+      });
+
+      // Terminal
+      terminalInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') sendCommand();
+      });
+      document.getElementById('btn-send-cmd').onclick = sendCommand;
+
+      // SFTP
+      sftpUp.onclick = () => navigateSftp('..');
+      document.getElementById('sftp-refresh').onclick = () => loadSftp(currentSftpPath);
+      document.getElementById('sftp-download').onclick = downloadSelected;
+      document.getElementById('sftp-upload').onclick = () => openUploadModal();
+      document.getElementById('sftp-new-file').onclick = createRemoteFile;
+      document.getElementById('sftp-new-dir').onclick = createRemoteDir;
+      document.getElementById('sftp-delete').onclick = deleteRemote;
+
+      // Tunnels
+      document.getElementById('btn-add-tunnel').onclick = addTunnel;
+
+      // Window close on escape
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          closeHostModal();
+          closeUploadModal();
+        }
+      });
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // HOSTS MANAGEMENT
+    // ─────────────────────────────────────────────────────────────────────────
+
+    async function loadHosts() {
+      try {
+        hosts = await invoke('ssh_list_hosts');
+        renderHostsList();
+        hostCount.textContent = hosts.length;
+        
+        if (hosts.length === 0) {
+          emptyState.classList.remove('hidden');
+        } else {
+          emptyState.classList.add('hidden');
+        }
+      } catch (e) {
+        console.error('Failed to load hosts:', e);
+        showToast('Error cargando conexiones', 'error');
+      }
+    }
+
+    function renderHostsList() {
+      hostsList.innerHTML = hosts.map(host => `
+        <div class="tree-item p-3 rounded-xl cursor-pointer ${host.id === selectedHostId ? 'selected' : ''}" 
+             data-host-id="${host.id}"
+             style="border-left: 3px solid ${getStatusColor(host.status)};">
+          <div class="flex items-center gap-2 mb-1">
+            <span class="w-2 h-2 rounded-full ${getStatusClass(host.status)}"></span>
+            <span class="text-sm font-medium truncate flex-1">${host.name}</span>
+          </div>
+          <div class="text-[11px] text-muted-foreground truncate">${host.username}@${host.host}:${host.port}</div>
+          <div class="flex items-center gap-2 mt-2 text-[10px] text-muted-foreground">
+            <span>${host.auth_type === 'key' ? '🔑 Llave' : '🔒 Contraseña'}</span>
+            ${host.last_connected ? `<span>Último: ${formatDate(host.last_connected)}</span>` : ''}
+          </div>
+        </div>
+      `).join('');
+
+      // Click handlers
+      hostsList.querySelectorAll('.tree-item').forEach(item => {
+        item.onclick = () => selectHost(item.dataset.hostId);
+        item.ondblclick = () => connectToHost();
+      });
+    }
+
+    function selectHost(hostId) {
+      selectedHostId = hostId;
+      const host = hosts.find(h => h.id === hostId);
+      if (!host) return;
+      
+      renderHostsList();
+      showHostDetail(host);
+    }
+
+    function showHostDetail(host) {
+      welcomeState.classList.add('hidden');
+      hostDetail.classList.remove('hidden');
+      
+      document.getElementById('host-detail-name').textContent = host.name;
+      document.getElementById('host-detail-connection').textContent = `${host.username}@${host.host}:${host.port}`;
+      
+      const statusEl = document.getElementById('host-status-indicator');
+      statusEl.className = `w-3 h-3 rounded-full ${getStatusClass(host.status)}`;
+      
+      const connectBtn = document.getElementById('btn-connect');
+      if (host.status === 'connected') {
+        connectBtn.textContent = 'Desconectar';
+        connectBtn.style.background = '#ef4444';
+      } else {
+        connectBtn.textContent = 'Conectar';
+        connectBtn.style.background = 'var(--accent)';
+      }
+      
+      // Reset to terminal tab
+      switchDetailTab('terminal');
+    }
+
+    function getStatusColor(status) {
+      switch (status) {
+        case 'connected': return '#22c55e';
+        case 'connecting': return '#f59e0b';
+        case 'error': return '#ef4444';
+        default: return '#64748b';
+      }
+    }
+
+    function getStatusClass(status) {
+      switch (status) {
+        case 'connected': return 'bg-green-400';
+        case 'connecting': return 'bg-amber-400 animate-pulse';
+        case 'error': return 'bg-red-400';
+        default: return 'bg-slate-500';
+      }
+    }
+
+    function formatDate(dateStr) {
+      const date = new Date(dateStr);
+      return date.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // HOST MODAL
+    // ─────────────────────────────────────────────────────────────────────────
+
+    function openHostModal(hostId = null) {
+      const isEdit = hostId !== null;
+      modalTitle.textContent = isEdit ? 'Editar conexión SSH' : 'Nueva conexión SSH';
+      
+      if (isEdit) {
+        const host = hosts.find(h => h.id === hostId);
+        if (host) {
+          hostForm.name.value = host.name;
+          hostForm.host.value = host.host;
+          hostForm.port.value = host.port;
+          hostForm.username.value = host.username;
+          hostForm.auth_type.forEach(r => r.checked = r.value === host.auth_type);
+          hostForm.key_path.value = host.key_path || '';
+          hostForm.key_passphrase.value = host.key_passphrase || '';
+          hostForm.password.value = host.password || '';
+          hostForm.forward_agent.checked = host.forward_agent;
+          hostForm.forward_x11.checked = host.forward_x11;
+          
+          keyFields.classList.toggle('hidden', host.auth_type !== 'key');
+          passwordFields.classList.toggle('hidden', host.auth_type === 'key');
+        }
+      } else {
+        hostForm.reset();
+        hostForm.port.value = '22';
+        hostForm.auth_type.forEach(r => r.checked = r.value === 'key');
+        keyFields.classList.remove('hidden');
+        passwordFields.classList.add('hidden');
+      }
+      
+      hostForm.dataset.editId = hostId || '';
+      hostModal.classList.remove('hidden');
+      hostModal.classList.add('flex');
+      hostForm.name.focus();
+    }
+
+    function closeHostModal() {
+      hostModal.classList.add('hidden');
+      hostModal.classList.remove('flex');
+      hostForm.reset();
+    }
+
+    async function saveHost(e) {
+      e.preventDefault();
+      const formData = new FormData(hostForm);
+      const isEdit = !!hostForm.dataset.editId;
+      
+      const config = {
+        name: formData.get('name'),
+        host: formData.get('host'),
+        port: parseInt(formData.get('port')),
+        username: formData.get('username'),
+        auth_type: formData.get('auth_type'),
+        password: formData.get('auth_type') === 'password' ? formData.get('password') : undefined,
+        key_path: formData.get('auth_type') === 'key' ? formData.get('key_path') || undefined : undefined,
+        key_passphrase: formData.get('key_passphrase') || undefined,
+        forward_agent: formData.get('forward_agent') === 'on',
+        forward_x11: formData.get('forward_x11') === 'on',
+      };
+      
+      try {
+        if (isEdit) {
+          await invoke('ssh_remove_host', { hostId: hostForm.dataset.editId });
+        }
+        await invoke('ssh_add_host', config);
+        closeHostModal();
+        await loadHosts();
+        showToast(isEdit ? 'Conexión actualizada' : 'Conexión guardada', 'success');
+      } catch (e) {
+        console.error('Failed to save host:', e);
+        showToast('Error guardando conexión', 'error');
+      }
+    }
+
+    async function deleteHost() {
+      if (!selectedHostId) return;
+      if (!confirm('¿Eliminar esta conexión SSH?')) return;
+      
+      try {
+        await invoke('ssh_remove_host', { hostId: selectedHostId });
+        selectedHostId = null;
+        hostDetail.classList.add('hidden');
+        welcomeState.classList.remove('hidden');
+        await loadHosts();
+        showToast('Conexión eliminada', 'success');
+      } catch (e) {
+        console.error('Failed to delete host:', e);
+        showToast('Error eliminando conexión', 'error');
+      }
+    }
+
+    async function testConnection() {
+      const formData = new FormData(hostForm);
+      const config = {
+        host: formData.get('host'),
+        port: parseInt(formData.get('port')),
+        username: formData.get('username'),
+        auth_type: formData.get('auth_type'),
+        password: formData.get('auth_type') === 'password' ? formData.get('password') : undefined,
+        key_path: formData.get('auth_type') === 'key' ? formData.get('key_path') || undefined : undefined,
+        key_passphrase: formData.get('key_passphrase') || undefined,
+      };
+      
+      const btn = document.getElementById('btn-test-connection');
+      btn.disabled = true;
+      btn.textContent = 'Probando...';
+      
+      try {
+        const success = await invoke('ssh_test_connection', config);
+        showToast(success ? 'Conexión exitosa ✓' : 'Conexión fallida ✗', success ? 'success' : 'error');
+      } catch (e) {
+        showToast('Error probando conexión', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Probar conexión';
+      }
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // SSH CONNECTION
+    // ─────────────────────────────────────────────────────────────────────────
+
+    async function connectToHost() {
+      if (!selectedHostId) return;
+      
+      const host = hosts.find(h => h.id === selectedHostId);
+      if (!host) return;
+      
+      const connectBtn = document.getElementById('btn-connect');
+      
+      if (host.status === 'connected') {
+        // Disconnect
+        try {
+          await invoke('ssh_disconnect', { sessionId: currentSessionId });
+          currentSessionId = null;
+          loadHosts(); // Refresh status
+          showToast('Desconectado', 'info');
+        } catch (e) {
+          showToast('Error desconectando', 'error');
+        }
+        return;
+      }
+      
+      connectBtn.disabled = true;
+      connectBtn.textContent = 'Conectando...';
+      
+      try {
+        currentSessionId = await invoke('ssh_connect', { hostId: selectedHostId });
+        loadHosts();
+        showToast('Conectado a ' + host.name, 'success');
+        
+        // Setup terminal
+        terminalOutput.innerHTML = '<div class="text-green-400">Conectado a ' + host.name + '</div><div class="text-muted-foreground">Escribe comandos para ejecutar en el servidor remoto.</div>';
+        terminalPrompt.textContent = `${host.username}@${host.host}:~$`;
+        terminalInput.disabled = false;
+        terminalInput.focus();
+        
+      } catch (e) {
+        console.error('Connection failed:', e);
+        showToast('Error conectando: ' + e.message, 'error');
+      } finally {
+        connectBtn.disabled = false;
+      }
+    }
+
+    async function sendCommand() {
+      if (!currentSessionId) return;
+      const command = terminalInput.value.trim();
+      if (!command) return;
+      
+      terminalInput.value = '';
+      terminalInput.disabled = true;
+      
+      // Show command in output
+      appendTerminalOutput(`${terminalPrompt.textContent} ${command}`);
+      
+      try {
+        const [stdout, stderr, exitCode] = await invoke('ssh_exec_command', { sessionId: currentSessionId, command });
+        
+        if (stdout) appendTerminalOutput(stdout, 'output');
+        if (stderr) appendTerminalOutput(stderr, 'error');
+        if (exitCode !== 0) appendTerminalOutput(`[Exit code: ${exitCode}]`, 'error');
+        
+      } catch (e) {
+        appendTerminalOutput(`Error: ${e.message}`, 'error');
+      } finally {
+        terminalInput.disabled = false;
+        terminalInput.focus();
+      }
+    }
+
+    function appendTerminalOutput(text, type = 'output') {
+      const div = document.createElement('div');
+      div.className = 'whitespace-pre-wrap break-words';
+      if (type === 'error') div.style.color = '#f87171';
+      else if (type === 'output') div.style.color = '#e2e8f0';
+      else div.style.color = '#94a3b8';
+      div.textContent = text;
+      terminalOutput.appendChild(div);
+      terminalOutput.scrollTop = terminalOutput.scrollHeight;
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // DETAIL TABS
+    // ─────────────────────────────────────────────────────────────────────────
+
+    function switchDetailTab(tabName) {
+      detailTabs.querySelectorAll('button').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tab === tabName);
+      });
+      
+      tabPanels.querySelectorAll('.tab-panel').forEach(panel => {
+        panel.classList.toggle('hidden', panel.id !== `panel-${tabName}`);
+      });
+      
+      if (tabName === 'sftp' && currentSessionId) {
+        loadSftp(currentSftpPath);
+      }
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // SFTP
+    // ─────────────────────────────────────────────────────────────────────────
+
+    async function loadSftp(path) {
+      if (!currentSessionId) return;
+      
+      try {
+        const files = await invoke('ssh_sftp_list', { sessionId: currentSessionId, path });
+        currentSftpPath = path;
+        sftpPath.value = path;
+        renderSftpGrid(files);
+      } catch (e) {
+        console.error('Failed to load SFTP:', e);
+        showToast('Error cargando directorio', 'error');
+      }
+    }
+
+    function renderSftpGrid(files) {
+      sftpGrid.innerHTML = files.map(file => {
+        const isDir = file.is_dir;
+        const icon = isDir ? '📁' : getFileIcon(file.name);
+        const selected = sftpSelection === file.path ? 'ring-2 ring-accent bg-white/5' : '';
+        
+        return `
+          <div class="tree-item p-2 rounded-lg cursor-pointer ${selected}" 
+               data-path="${file.path}" 
+               data-is-dir="${isDir}"
+               title="${file.name} (${formatSize(file.size)})">
+            <div class="text-2xl mb-1">${icon}</div>
+            <div class="text-[11px] font-medium truncate">${file.name}</div>
+            <div class="text-[10px] text-muted-foreground">${isDir ? 'Carpeta' : formatSize(file.size)}</div>
+          </div>
+        `;
+      }).join('');
+      
+      // Click handlers
+      sftpGrid.querySelectorAll('.tree-item').forEach(item => {
+        item.onclick = () => selectSftpItem(item.dataset.path, item.dataset.isDir === 'true');
+        item.ondblclick = () => {
+          if (item.dataset.isDir === 'true') {
+            navigateSftp(item.dataset.path);
+          } else {
+            downloadFile(item.dataset.path);
+          }
+        };
+      });
+    }
+
+    function selectSftpItem(path, isDir) {
+      sftpSelection = path;
+      const downloadBtn = document.getElementById('sftp-download');
+      const deleteBtn = document.getElementById('sftp-delete');
+      downloadBtn.disabled = false;
+      deleteBtn.disabled = false;
+      renderSftpGrid(Array.from(sftpGrid.querySelectorAll('.tree-item')).map(el => ({
+        path: el.dataset.path,
+        is_dir: el.dataset.isDir === 'true',
+        name: el.querySelector('.font-medium').textContent,
+        size: 0
+      })));
+    }
+
+    function navigateSftp(path) {
+      if (path === '..') {
+        const parts = currentSftpPath.split('/').filter(Boolean);
+        parts.pop();
+        path = '/' + parts.join('/');
+        if (!path) path = '/';
+      }
+      loadSftp(path);
+    }
+
+    async function downloadSelected() {
+      if (!sftpSelection || !currentSessionId) return;
+      
+      const fileName = sftpSelection.split('/').pop();
+      const localPath = await invoke('fs_get_drives').then(drives => drives[0] + '/Downloads/' + fileName);
+      
+      try {
+        await invoke('ssh_sftp_download', { sessionId: currentSessionId, remotePath: sftpSelection, localPath });
+        showToast(`Descargado: ${fileName}`, 'success');
+      } catch (e) {
+        showToast('Error descargando', 'error');
+      }
+    }
+
+    async function downloadFile(path) {
+      sftpSelection = path;
+      await downloadSelected();
+    }
+
+    function openUploadModal() {
+      if (!currentSessionId) return;
+      uploadRemotePath.value = currentSftpPath;
+      uploadFile.value = '';
+      uploadModal.classList.remove('hidden');
+      uploadModal.classList.add('flex');
+    }
+
+    function closeUploadModal() {
+      uploadModal.classList.add('hidden');
+      uploadModal.classList.remove('flex');
+    }
+
+    async function confirmUpload() {
+      const file = uploadFile.files[0];
+      if (!file || !currentSessionId) return;
+      
+      const remotePath = uploadRemotePath.value.replace(/\/$/, '') + '/' + file.name;
+      
+      try {
+        const arrayBuffer = await file.arrayBuffer();
+        await invoke('ssh_sftp_upload', { sessionId: currentSessionId, localPath: remotePath, data: new Uint8Array(arrayBuffer) });
+        closeUploadModal();
+        loadSftp(currentSftpPath);
+        showToast(`Subido: ${file.name}`, 'success');
+      } catch (e) {
+        showToast('Error subiendo archivo', 'error');
+      }
+    }
+
+    async function createRemoteFile() {
+      const name = prompt('Nombre del archivo:');
+      if (!name || !currentSessionId) return;
+      
+      const path = currentSftpPath.replace(/\/$/, '') + '/' + name;
+      try {
+        await invoke('ssh_sftp_write', { sessionId: currentSessionId, path, data: new Uint8Array() });
+        loadSftp(currentSftpPath);
+        showToast(`Archivo creado: ${name}`, 'success');
+      } catch (e) {
+        showToast('Error creando archivo', 'error');
+      }
+    }
+
+    async function createRemoteDir() {
+      const name = prompt('Nombre de la carpeta:');
+      if (!name || !currentSessionId) return;
+      
+      const path = currentSftpPath.replace(/\/$/, '') + '/' + name;
+      try {
+        await invoke('ssh_exec_command', { sessionId: currentSessionId, command: `mkdir -p "${path}"` });
+        loadSftp(currentSftpPath);
+        showToast(`Carpeta creada: ${name}`, 'success');
+      } catch (e) {
+        showToast('Error creando carpeta', 'error');
+      }
+    }
+
+    async function deleteRemote() {
+      if (!sftpSelection || !currentSessionId) return;
+      if (!confirm('¿Eliminar este archivo/carpeta?')) return;
+      
+      try {
+        await invoke('ssh_exec_command', { sessionId: currentSessionId, command: `rm -rf "${sftpSelection}"` });
+        loadSftp(currentSftpPath);
+        sftpSelection = null;
+        showToast('Eliminado', 'success');
+      } catch (e) {
+        showToast('Error eliminando', 'error');
+      }
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // TUNNELS
+    // ─────────────────────────────────────────────────────────────────────────
+
+    function addTunnel() {
+      showToast('Configuración de túneles SSH próximamente', 'info');
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // UTILITIES
+    // ─────────────────────────────────────────────────────────────────────────
+
+    function getFileIcon(name) {
+      const ext = name.split('.').pop().toLowerCase();
+      const icons = {
+        js: '📄', ts: '📄', jsx: '📄', tsx: '📄',
+        json: '📋', md: '📝', txt: '📄', log: '📄',
+        png: '🖼', jpg: '🖼', jpeg: '🖼', gif: '🖼', svg: '🖼', webp: '🖼',
+        mp3: '🎵', wav: '🎵', ogg: '🎵',
+        mp4: '🎬', webm: '🎬', mov: '🎬',
+        zip: '📦', tar: '📦', gz: '📦', rar: '📦',
+        py: '🐍', rs: '🦀', go: '🐹', java: '☕',
+        sh: '💻', bash: '💻', zsh: '💻',
+        html: '🌐', css: '🎨', scss: '🎨',
+        pdf: '📕', doc: '📘', docx: '📘',
+      };
+      return icons[ext] || '📄';
+    }
+
+    function formatSize(bytes) {
+      if (bytes === 0) return '0 B';
+      const k = 1024;
+      const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
+      const i = Math.floor(Math.log(bytes) / Math.log(k));
+      return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+    }
+
+    function showToast(message, type = 'info') {
+      const toast = document.createElement('div');
+      toast.className = 'px-4 py-2 rounded-lg text-sm font-medium animate-in';
+      toast.style.background = 'var(--glass-bg)';
+      toast.style.border = '1px solid var(--glass-border)';
+      toast.style.color = 'var(--text-main)';
+      toast.style.boxShadow = '0 14px 34px rgba(0,0,0,0.35)';
+      toast.textContent = message;
+      toastContainer.appendChild(toast);
+      setTimeout(() => toast.remove(), 3000);
+    }
+
+    // Initialize
+    init();
+  </script>
+</body>
+</html>

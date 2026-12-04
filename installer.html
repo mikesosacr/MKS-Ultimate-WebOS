@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Instalador MKS Desktop</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      --accent: #0078d4;
+      --accent-soft: rgba(0, 120, 212, 0.22);
+      --accent-glow: rgba(56, 189, 248, 0.55);
+      --glass-bg: rgba(17, 24, 39, 0.95);
+      --glass-border: rgba(148, 197, 255, 0.28);
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --surface-subtle: rgba(255, 255, 255, 0.05);
+      --surface-hover: rgba(255, 255, 255, 0.10);
+      --border-subtle: rgba(255, 255, 255, 0.12);
+    }
+    
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; font-family: 'Inter', system-ui, sans-serif; color: var(--text-main); background: #0f172a; }
+    
+    .glass { background: var(--glass-bg); backdrop-filter: blur(24px) saturate(165%); border: 1px solid var(--glass-border); }
+    
+    input, select, textarea { background: var(--surface-subtle); border: 1px solid var(--border-subtle); color: var(--text-main); }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+    
+    ::-webkit-scrollbar { width: 8px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148,163,184,0.4); border-radius: 4px; border: 2px solid transparent; background-clip: content-box; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(148,163,184,0.7); }
+    * { scrollbar-width: thin; scrollbar-color: rgba(148,163,184,0.4) transparent; }
+    
+    .step { display: none; }
+    .step.active { display: block; animation: slideUp 0.3s ease-out; }
+    
+    @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .animate-spin { animation: spin 1s linear infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+    .animate-pulse { animation: pulse 2s ease-in-out infinite; }
+    
+    .progress-step { transition: all 0.3s ease; }
+    .progress-step.active { transform: scale(1.1); }
+    .progress-step.completed .step-icon { background: #22c55e; }
+    .progress-step.completed .step-number { display: none; }
+    .progress-step.completed .step-check { display: block; }
+  </style>
+</head>
+<body>
+  <div class="h-full flex flex-col">
+    <!-- Header -->
+    <div class="glass border-b flex items-center justify-between px-6 py-4" style="border-color: var(--border-subtle);">
+      <div class="flex items-center gap-4">
+        <div class="w-10 h-10 rounded-xl flex items-center justify-center text-white font-bold" style="background: linear-gradient(135deg, var(--accent), #7c3aed);">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M8 28v-20l10-6 10 6v20" stroke-width="1.5"/>
+            <path d="M18 10v18M10 18h16" stroke-width="1.5" stroke-linecap="round"/>
+            <rect x="14" y="22" width="8" height="4" rx="1" fill="currentColor"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-xl font-semibold">Instalador MKS Desktop</h1>
+          <p class="text-sm text-muted-foreground">Crea instaladores nativos para Windows, Linux y macOS</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="btn-presets" class="px-3 py-1.5 rounded-lg text-xs font-medium border hover:bg-white/5 transition" style="border-color: var(--border-subtle);">Cargar preset</button>
+        <button id="btn-save-config" class="px-3 py-1.5 rounded-lg text-xs font-medium border hover:bg-white/5 transition" style="border-color: var(--border-subtle);">Guardar config</button>
+      </div>
+    </div>
+
+    <!-- Progress Steps -->
+    <div class="glass border-b px-6 py-4" style="border-color: var(--border-subtle);">
+      <div class="flex items-center justify-center gap-2 md:gap-8">
+        <div class="progress-step active" data-step="1">
+          <div class="flex items-center justify-center gap-2 mb-1">
+            <div class="step-icon w-10 h-10 rounded-full flex items-center justify-center text-white font-bold" style="background: var(--accent);">
+              <span class="step-number">1</span>
+              <svg class="step-check hidden w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+            </div>
+          </div>
+          <span class="text-xs font-medium text-center block">Información</span>
+        </div>
+        <div class="hidden md:block w-12 h-0.5" style="background: var(--border-subtle);"></div>
+        <div class="progress-step" data-step="2">
+          <div class="flex items-center justify-center gap-2 mb-1">
+            <div class="step-icon w-10 h-10 rounded-full flex items-center justify-center text-white font-bold" style="background: var(--surface-subtle);">
+              <span class="step-number">2</span>
+              <svg class="step-check hidden w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+            </div>
+          </div>
+          <span class="text-xs font-medium text-center block">Plataformas</span>
+        </div>
+        <div class="hidden md:block w-12 h-0.5" style="background: var(--border-subtle);"></div>
+        <div class="progress-step" data-step="3">
+          <div class="flex items-center justify-center gap-2 mb-1">
+            <div class="step-icon w-10 h-10 rounded-full flex items-center justify-center text-white font-bold" style="background: var(--surface-subtle);">
+              <span class="step-number">3</span>
+              <svg class="step-check hidden w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+            </div>
+          </div>
+          <span class="text-xs font-medium text-center block">Recursos</span>
+        </div>
+        <div class="hidden md:block w-12 h-0.5" style="background: var(--border-subtle);"></div>
+        <div class="progress-step" data-step="4">
+          <div class="flex items-center justify-center gap-2 mb-1">
+            <div class="step-icon w-10 h-10 rounded-full flex items-center justify-center text-white font-bold" style="background: var(--surface-subtle);">
+              <span class="step-number">4</span>
+              <svg class="step-check hidden w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+            </div>
+          </div>
+          <span class="text-xs font-medium text-center block">Scripts</span>
+        </div>
+        <div class="hidden md:block w-12 h-0.5" style="background: var(--border-subtle);"></div>
+        <div class="progress-step" data-step="5">
+          <div class="flex items-center justify-center gap-2 mb-1">
+            <div class="step-icon w-10 h-10 rounded-full flex items-center justify-center text-white font-bold" style="background: var(--surface-subtle);">
+              <span class="step-number">5</span>
+              <svg class="step-check hidden w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+            </div>
+          </div>
+          <span class="text-xs font-medium text-center block">Construir</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Step Content -->
+    <div class="flex-1 overflow-y-auto p-6">
+      <!-- Step 1: App Info -->
+      <div id="step-1" class="step active max-w-2xl mx-auto space-y-6">
+        <h2 class="text-lg font-semibold">Información de la aplicación</h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-medium mb-1">Nombre de la app</label>
+            <input id="app-name" type="text" value="MKS Desktop Ultimate" class="w-full px-3 py-2 rounded-lg text-sm border" required />
+          </div>
+          <div>
+            <label class="block text-xs font-medium mb-1">Versión</label>
+            <input id="app-version" type="text" value="1.0.0" class="w-full px-3 py-2 rounded-lg text-sm border" required />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-medium mb-1">Descripción</label>
+          <textarea id="app-description" rows="3" class="w-full px-3 py-2 rounded-lg text-sm border resize-none" placeholder="Descripción corta de la aplicación">Entorno de escritorio nativo Aero Glass + Fluent + Zorin 18.1 con terminal PTY, navegador WebView, cliente SSH y escáner de herramientas.</textarea>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-medium mb-1">Autor</label>
+            <input id="app-author" type="text" value="MKS Desktop" class="w-full px-3 py-2 rounded-lg text-sm border" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium mb-1">Licencia</label>
+            <select id="app-license" class="w-full px-3 py-2 rounded-lg text-sm border">
+              <option value="MIT OR Apache-2.0">MIT OR Apache-2.0</option>
+              <option value="MIT">MIT</option>
+              <option value="Apache-2.0">Apache-2.0</option>
+              <option value="GPL-3.0">GPL-3.0</option>
+              <option value="Proprietary">Privativa</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-medium mb-1">Sitio web</label>
+          <input id="app-homepage" type="url" value="https://mks-desktop.com" class="w-full px-3 py-2 rounded-lg text-sm border" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium mb-1">Ejecutable principal (relativo a la raíz del proyecto)</label>
+          <input id="app-executable" type="text" value="mks-desktop" class="w-full px-3 py-2 rounded-lg text-sm border font-mono" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium mb-1">Icono (opcional, .ico/.icns/.png)</label>
+          <input id="app-icon" type="file" accept=".ico,.icns,.png" class="w-full px-3 py-2 rounded-lg text-sm border" style="background: var(--surface-subtle); border-color: var(--border-subtle);" />
+        </div>
+        <div class="flex justify-end gap-2 pt-4 border-t" style="border-color: var(--border-subtle);">
+          <button id="step1-next" class="px-4 py-2 rounded-lg text-sm font-semibold text-white" style="background: var(--accent);">Siguiente: Plataformas</button>
+        </div>
+      </div>
+
+      <!-- Step 2: Platforms -->
+      <div id="step-2" class="step max-w-2xl mx-auto space-y-6">
+        <h2 class="text-lg font-semibold">Plataformas de destino</h2>
+        <p class="text-sm text-muted-foreground">Selecciona para qué sistemas operativos quieres generar instaladores</p>
+        
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <!-- Windows -->
+          <div class="p-4 rounded-xl border-2 cursor-pointer platform-card" data-platform="windows" style="border-color: var(--border-subtle);">
+            <div class="flex items-center gap-3 mb-3">
+              <div class="w-12 h-12 rounded-xl flex items-center justify-center text-white font-bold" style="background: #0078d4;">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 17h-2v-2h2v2zm0-4h-2V7h2v8z"/></svg>
+              </div>
+              <div>
+                <h3 class="font-semibold">Windows</h3>
+                <p class="text-xs text-muted-foreground">NSIS / MSI (WiX)</p>
+              </div>
+            </div>
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" name="platform" value="windows" class="accent-accent" checked />
+              <span class="text-sm">Generar instalador Windows</span>
+            </label>
+            <div class="mt-3 space-y-2 hidden" id="windows-options">
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" name="win-nsis" value="nsis" class="accent-accent" checked />
+                <span class="text-xs">NSIS (recomendado)</span>
+              </label>
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" name="win-msi" value="msi" class="accent-accent" />
+                <span class="text-xs">MSI (WiX)</span>
+              </label>
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" name="win-per-machine" value="perMachine" class="accent-accent" checked />
+                <span class="text-xs">Instalación por máquina (requiere admin)</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Linux -->
+          <div class="p-4 rounded-xl border-2 cursor-pointer platform-card" data-platform="linux" style="border-color: var(--border-subtle);">
+            <div class="flex items-center gap-3 mb-3">
+              <div class="w-12 h-12 rounded-xl flex items-center justify-center text-white font-bold" style="background: #f59e0b;">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M3.27 15.58L3.82 17H20.18L20.73 15.58C20.38 13.7 18.88 12 16.5 12H7.5C5.12 12 3.62 13.7 3.27 15.58M11 7V17H13V7H11Z"/></svg>
+              </div>
+              <div>
+                <h3 class="font-semibold">Linux</h3>
+                <p class="text-xs text-muted-foreground">AppImage / DEB / RPM / Snap</p>
+              </div>
+            </div>
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" name="platform" value="linux" class="accent-accent" checked />
+              <span class="text-sm">Generar instalador Linux</span>
+            </label>
+            <div class="mt-3 space-y-2 hidden" id="linux-options">
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" name="linux-appimage" value="appimage" class="accent-accent" checked />
+                <span class="text-xs">AppImage (universal)</span>
+              </label>
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" name="linux-deb" value="deb" class="accent-accent" checked />
+                <span class="text-xs">DEB (Ubuntu/Debian)</span>
+              </label>
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" name="linux-rpm" value="rpm" class="accent-accent" />
+                <span class="text-xs">RPM (Fedora/RHEL)</span>
+              </label>
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" name="linux-snap" value="snap" class="accent-accent" />
+                <span class="text-xs">Snap (Ubuntu)</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- macOS -->
+          <div class="p-4 rounded-xl border-2 cursor-pointer platform-card" data-platform="macos" style="border-color: var(--border-subtle);">
+            <div class="flex items-center gap-3 mb-3">
+              <div class="w-12 h-12 rounded-xl flex items-center justify-center text-white font-bold" style="background: #1e293b;">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V5h14v14z"/></svg>
+              </div>
+              <div>
+                <h3 class="font-semibold">macOS</h3>
+                <p class="text-xs text-muted-foreground">DMG / PKG</p>
+              </div>
+            </div>
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" name="platform" value="macos" class="accent-accent" />
+              <span class="text-sm">Generar instalador macOS</span>
+            </label>
+            <div class="mt-3 space-y-2 hidden" id="macos-options">
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" name="macos-dmg" value="dmg" class="accent-accent" checked />
+                <span class="text-xs">DMG (arrastrar para instalar)</span>
+              </label>
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" name="macos-pkg" value="pkg" class="accent-accent" />
+                <span class="text-xs">PKG (instalador sistema)</span>
+              </label>
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" name="macos-sign" value="sign" class="accent-accent" />
+                <span class="text-xs">Firmar con Developer ID</span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-4 border-t" style="border-color: var(--border-subtle);">
+          <button id="step2-prev" class="px-4 py-2 rounded-lg text-sm font-medium border hover:bg-white/5 transition" style="border-color: var(--border-subtle);">Anterior</button>
+          <button id="step2-next" class="px-4 py-2 rounded-lg text-sm font-semibold text-white" style="background: var(--accent);">Siguiente: Recursos</button>
+        </div>
+      </div>
+
+      <!-- Step 3: Resources -->
+      <div id="step-3" class="step max-w-2xl mx-auto space-y-6">
+        <h2 class="text-lg font-semibold">Recursos a incluir</h2>
+        <p class="text-sm text-muted-foreground">Archivos y carpetas que se empaquetarán con la aplicación</p>
+        
+        <div class="space-y-3" id="resources-list">
+          <div class="p-3 rounded-lg border flex items-center justify-between" style="border-color: var(--border-subtle); background: var(--surface-subtle);">
+            <div class="flex items-center gap-3">
+              <svg class="w-6 h-6 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/></svg>
+              <div>
+                <span class="font-medium">mks-desktop</span>
+                <span class="text-xs text-muted-foreground ml-2">(ejecutable principal)</span>
+              </div>
+            </div>
+            <span class="text-xs text-green-400">Requerido</span>
+          </div>
+          
+          <div class="p-3 rounded-lg border flex items-center justify-between" style="border-color: var(--border-subtle);">
+            <div class="flex items-center gap-3">
+              <svg class="w-6 h-6 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/></svg>
+              <div>
+                <input type="text" placeholder="resources/" class="px-2 py-1 rounded text-sm font-mono border w-48" style="background: var(--surface-subtle); border-color: var(--border-subtle);" />
+                <span class="text-xs text-muted-foreground ml-2">(carpeta)</span>
+              </div>
+            </div>
+            <button class="px-2 py-1 rounded text-xs border hover:bg-white/5 transition" style="border-color: var(--border-subtle);">Añadir</button>
+          </div>
+        </div>
+        
+        <div class="flex items-center gap-2">
+          <button id="add-resource" class="px-3 py-1.5 rounded-lg text-xs font-medium border hover:bg-white/5 transition" style="border-color: var(--border-subtle);">Añadir recurso</button>
+          <button id="add-resource-folder" class="px-3 py-1.5 rounded-lg text-xs font-medium border hover:bg-white/5 transition" style="border-color: var(--border-subtle);">Añadir carpeta</button>
+        </div>
+
+        <div class="pt-4 border-t" style="border-color: var(--border-subtle);">
+          <label class="block text-xs font-medium mb-1">Dependencias del sistema (nombres de paquetes)</label>
+          <textarea id="app-dependencies" rows="3" class="w-full px-3 py-2 rounded-lg text-sm border resize-none font-mono text-xs" placeholder="libwebkit2gtk-4.1-0, libayatana-appindicator3-1, librsvg2-common, openssh-client, git, curl, wget"></textarea>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-4 border-t" style="border-color: var(--border-subtle);">
+          <button id="step3-prev" class="px-4 py-2 rounded-lg text-sm font-medium border hover:bg-white/5 transition" style="border-color: var(--border-subtle);">Anterior</button>
+          <button id="step3-next" class="px-4 py-2 rounded-lg text-sm font-semibold text-white" style="background: var(--accent);">Siguiente: Scripts</button>
+        </div>
+      </div>
+
+      <!-- Step 4: Scripts -->
+      <div id="step-4" class="step max-w-2xl mx-auto space-y-6">
+        <h2 class="text-lg font-semibold">Scripts de instalación</h2>
+        <p class="text-sm text-muted-foreground">Scripts personalizados para ejecutar antes/después de la instalación</p>
+        
+        <div>
+          <label class="block text-xs font-medium mb-1">Post-instalación (se ejecuta tras instalar)</label>
+          <textarea id="post-install-script" rows="6" class="w-full px-3 py-2 rounded-lg text-sm border resize-none font-mono text-xs" placeholder="#!/bin/bash
+# Ejemplo: configurar servicios, crear accesos directos, etc.
+echo "MKS Desktop instalado correctamente"
+# systemctl --user enable mks-desktop
+# update-desktop-database"></textarea>
+        </div>
+        <div>
+          <label class="block text-xs font-medium mb-1">Pre-desinstalación (se ejecuta antes de desinstalar)</label>
+          <textarea id="uninstall-script" rows="6" class="w-full px-3 py-2 rounded-lg text-sm border resize-none font-mono text-xs" placeholder="#!/bin/bash
+# Ejemplo: limpiar configuraciones, detener servicios
+echo "Desinstalando MKS Desktop..."
+# systemctl --user disable mks-desktop"></textarea>
+        </div>
+        
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-medium mb-1">Crear acceso directo en Escritorio</label>
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" id="create-desktop-shortcut" class="accent-accent" checked />
+              <span class="text-sm">Sí</span>
+            </label>
+          </div>
+          <div>
+            <label class="block text-xs font-medium mb-1">Crear acceso en Menú Inicio / Aplicaciones</label>
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" id="create-start-menu-shortcut" class="accent-accent" checked />
+              <span class="text-sm">Sí</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-4 border-t" style="border-color: var(--border-subtle);">
+          <button id="step4-prev" class="px-4 py-2 rounded-lg text-sm font-medium border hover:bg-white/5 transition" style="border-color: var(--border-subtle);">Anterior</button>
+          <button id="step4-next" class="px-4 py-2 rounded-lg text-sm font-semibold text-white" style="background: var(--accent);">Siguiente: Construir</button>
+        </div>
+      </div>
+
+      <!-- Step 5: Build -->
+      <div id="step-5" class="step max-w-2xl mx-auto space-y-6">
+        <h2 class="text-lg font-semibold">Construir instaladores</h2>
+        <p class="text-sm text-muted-foreground">Genera los instaladores para las plataformas seleccionadas</p>
+        
+        <div class="p-4 rounded-xl" style="background: var(--surface-subtle); border: 1px solid var(--border-subtle);">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <span class="font-medium">Directorio de salida</span>
+              <p class="text-xs text-muted-foreground">Donde se guardarán los instaladores generados</p>
+            </div>
+            <input id="output-dir" type="text" value="./dist-installers" class="px-3 py-2 rounded-lg text-sm border font-mono w-64" style="background: var(--surface-subtle); border-color: var(--border-subtle);" />
+          </div>
+        </div>
+        
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="build-buttons">
+          <!-- Buttons generated dynamically based on selected platforms -->
+        </div>
+        
+        <div class="hidden" id="build-progress">
+          <div class="p-4 rounded-xl" style="background: var(--surface-subtle); border: 1px solid var(--border-subtle);">
+            <div class="flex items-center justify-between mb-2">
+              <span class="font-medium" id="build-current-platform">Construyendo...</span>
+              <span class="text-sm font-mono" id="build-percent">0%</span>
+            </div>
+            <div class="h-2 rounded-full overflow-hidden" style="background: var(--border-subtle);">
+              <div id="build-bar" class="h-full" style="background: var(--accent); width: 0%; transition: width 0.3s;"></div>
+            </div>
+            <p class="text-xs text-muted-foreground mt-2" id="build-status">Iniciando...</p>
+          </div>
+        </div>
+        
+        <div class="hidden" id="build-results">
+          <h3 class="font-semibold mb-3">Instaladores generados</h3>
+          <div id="results-list" class="space-y-2"></div>
+        </div>
+        
+        <div class="flex justify-end gap-2 pt-4 border-t" style="border-color: var(--border-subtle);">
+          <button id="step5-prev" class="px-4 py-2 rounded-lg text-sm font-medium border hover:bg-white/5 transition" style="border-color: var(--border-subtle);">Anterior</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2"></div>
+
+  <script type="module">
+    import { invoke } from '@tauri-apps/api/core';
+
+    // State
+    let currentStep = 1;
+    const totalSteps = 5;
+    let selectedPlatforms = ['windows', 'linux'];
+    let buildResults = [];
+
+    // DOM
+    const steps = document.querySelectorAll('.step');
+    const progressSteps = document.querySelectorAll('.progress-step');
+    const buildButtons = document.getElementById('build-buttons');
+    const buildProgress = document.getElementById('build-progress');
+    const buildResultsDiv = document.getElementById('build-results');
+    const resultsList = document.getElementById('results-list');
+    const toastContainer = document.getElementById('toast-container');
+
+    // Initialize
+    function init() {
+      setupEventListeners();
+      updateBuildButtons();
+    }
+
+    function setupEventListeners() {
+      // Step navigation
+      document.getElementById('step1-next').onclick = () => goToStep(2);
+      document.getElementById('step2-prev').onclick = () => goToStep(1);
+      document.getElementById('step2-next').onclick = () => goToStep(3);
+      document.getElementById('step3-prev').onclick = () => goToStep(2);
+      document.getElementById('step3-next').onclick = () => goToStep(4);
+      document.getElementById('step4-prev').onclick = () => goToStep(3);
+      document.getElementById('step4-next').onclick = () => goToStep(5);
+      document.getElementById('step5-prev').onclick = () => goToStep(4);
+
+      // Platform cards
+      document.querySelectorAll('.platform-card').forEach(card => {
+        const platform = card.dataset.platform;
+        const checkbox = card.querySelector('input[name="platform"]');
+        const optionsDiv = document.getElementById(`${platform}-options`);
+        
+        card.onclick = (e) => {
+          if (e.target.type === 'checkbox') return;
+          checkbox.checked = !checkbox.checked;
+          togglePlatform(platform, checkbox.checked);
+        };
+        
+        checkbox.onchange = () => togglePlatform(platform, checkbox.checked);
+      });
+
+      // Resource management
+      document.getElementById('add-resource').onclick = addResource;
+      document.getElementById('add-resource-folder').onclick = addResourceFolder;
+
+      // Build buttons
+      document.querySelectorAll('.build-btn').forEach(btn => {
+        btn.onclick = () => startBuild(btn.dataset.platform, btn.dataset.format);
+      });
+    }
+
+    function goToStep(step) {
+      if (step < 1 || step > totalSteps) return;
+      
+      // Validate current step
+      if (!validateStep(currentStep)) return;
+      
+      // Hide current
+      steps[currentStep - 1].classList.remove('active');
+      progressSteps[currentStep - 1].classList.remove('active');
+      
+      // Mark previous as completed
+      if (step > currentStep) {
+        progressSteps[currentStep - 1].classList.add('completed');
+      }
+      
+      // Show new
+      currentStep = step;
+      steps[currentStep - 1].classList.add('active');
+      progressSteps[currentStep - 1].classList.add('active');
+      
+      // Update build buttons on step 5
+      if (currentStep === 5) {
+        updateBuildButtons();
+      }
+    }
+
+    function validateStep(step) {
+      switch (step) {
+        case 1:
+          if (!document.getElementById('app-name').value.trim()) {
+            showToast('El nombre es requerido', 'error');
+            return false;
+          }
+          if (!document.getElementById('app-version').value.trim()) {
+            showToast('La versión es requerida', 'error');
+            return false;
+          }
+          if (!document.getElementById('app-executable').value.trim()) {
+            showToast('El ejecutable es requerido', 'error');
+            return false;
+          }
+          break;
+        case 2:
+          selectedPlatforms = Array.from(document.querySelectorAll('input[name="platform"]:checked')).map(cb => cb.value);
+          if (selectedPlatforms.length === 0) {
+            showToast('Selecciona al menos una plataforma', 'error');
+            return false;
+          }
+          break;
+      }
+      return true;
+    }
+
+    function togglePlatform(platform, enabled) {
+      const card = document.querySelector(`.platform-card[data-platform="${platform}"]`);
+      const options = document.getElementById(`${platform}-options`);
+      
+      if (enabled) {
+        card.style.borderColor = 'var(--accent)';
+        card.style.boxShadow = '0 0 0 1px var(--accent)';
+        if (options) options.classList.remove('hidden');
+      } else {
+        card.style.borderColor = 'var(--border-subtle)';
+        card.style.boxShadow = 'none';
+        if (options) options.classList.add('hidden');
+      }
+    }
+
+    function addResource() {
+      const list = document.getElementById('resources-list');
+      const div = document.createElement('div');
+      div.className = 'p-3 rounded-lg border flex items-center justify-between';
+      div.style.borderColor = 'var(--border-subtle)';
+      div.innerHTML = `
+        <div class="flex items-center gap-3">
+          <svg class="w-6 h-6 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/></svg>
+          <input type="text" placeholder="archivo-o-carpeta" class="px-2 py-1 rounded text-sm font-mono border w-48" style="background: var(--surface-subtle); border-color: var(--border-subtle);" />
+        </div>
+        <button class="px-2 py-1 rounded text-xs text-red-400 hover:bg-red-500/10 transition" style="border-color: var(--border-subtle);">Eliminar</button>
+      `;
+      div.querySelector('button').onclick = () => div.remove();
+      list.appendChild(div);
+    }
+
+    function addResourceFolder() {
+      showToast('Selección de carpeta próximamente', 'info');
+    }
+
+    function updateBuildButtons() {
+      const buttons = [];
+      
+      selectedPlatforms.forEach(platform => {
+        if (platform === 'windows') {
+          const nsis = document.querySelector('input[name="win-nsis"]')?.checked;
+          const msi = document.querySelector('input[name="win-msi"]')?.checked;
+          
+          if (nsis) buttons.push({ platform: 'windows', format: 'nsis', label: 'Windows NSIS', icon: '🪟' });
+          if (msi) buttons.push({ platform: 'windows', format: 'msi', label: 'Windows MSI', icon: '🪟' });
+        } else if (platform === 'linux') {
+          const appimage = document.querySelector('input[name="linux-appimage"]')?.checked;
+          const deb = document.querySelector('input[name="linux-deb"]')?.checked;
+          const rpm = document.querySelector('input[name="linux-rpm"]')?.checked;
+          const snap = document.querySelector('input[name="linux-snap"]')?.checked;
+          
+          if (appimage) buttons.push({ platform: 'linux', format: 'appimage', label: 'Linux AppImage', icon: '🐧' });
+          if (deb) buttons.push({ platform: 'linux', format: 'deb', label: 'Linux DEB', icon: '🐧' });
+          if (rpm) buttons.push({ platform: 'linux', format: 'rpm', label: 'Linux RPM', icon: '🐧' });
+          if (snap) buttons.push({ platform: 'linux', format: 'snap', label: 'Linux Snap', icon: '🐧' });
+        } else if (platform === 'macos') {
+          const dmg = document.querySelector('input[name="macos-dmg"]')?.checked;
+          const pkg = document.querySelector('input[name="macos-pkg"]')?.checked;
+          
+          if (dmg) buttons.push({ platform: 'macos', format: 'dmg', label: 'macOS DMG', icon: '🍎' });
+          if (pkg) buttons.push({ platform: 'macos', format: 'pkg', label: 'macOS PKG', icon: '🍎' });
+        }
+      });
+      
+      buildButtons.innerHTML = buttons.map(btn => `
+        <button class="build-btn p-4 rounded-xl border flex items-center justify-center gap-3 hover:bg-white/5 transition" 
+                style="border-color: var(--border-subtle);"
+                data-platform="${btn.platform}"
+                data-format="${btn.format}">
+          <span class="text-2xl">${btn.icon}</span>
+          <span class="font-medium">Construir ${btn.label}</span>
+        </button>
+      `).join('');
+      
+      if (buttons.length === 0) {
+        buildButtons.innerHTML = '<p class="text-center text-muted-foreground py-8">Selecciona plataformas y formatos en el paso 2</p>';
+      }
+      
+      // Re-attach listeners
+      document.querySelectorAll('.build-btn').forEach(btn => {
+        btn.onclick = () => startBuild(btn.dataset.platform, btn.dataset.format);
+      });
+    }
+
+    async function startBuild(platform, format) {
+      const btn = document.querySelector(`.build-btn[data-platform="${platform}"][data-format="${format}"]`);
+      if (!btn) return;
+      
+      // Collect config
+      const config = collectConfig();
+      config.targetPlatform = platform;
+      config.targetFormat = format;
+      
+      // Show progress
+      buildButtons.classList.add('hidden');
+      buildProgress.classList.remove('hidden');
+      buildResultsDiv.classList.add('hidden');
+      
+      document.getElementById('build-current-platform').textContent = `Construyendo ${platform} (${format})...`;
+      document.getElementById('build-bar').style.width = '0%';
+      document.getElementById('build-percent').textContent = '0%';
+      document.getElementById('build-status').textContent = 'Preparando...';
+      
+      btn.disabled = true;
+      btn.style.opacity = '0.5';
+      
+      // Simulate progress
+      let progress = 0;
+      const progressInterval = setInterval(() => {
+        progress += Math.random() * 10;
+        if (progress > 90) progress = 90;
+        document.getElementById('build-bar').style.width = `${progress}%`;
+        document.getElementById('build-percent').textContent = `${Math.floor(progress)}%`;
+      }, 500);
+      
+      try {
+        let result;
+        if (platform === 'windows') {
+          result = await invoke('installer_create_windows', { 
+            target: config, 
+            output_dir: document.getElementById('output-dir').value 
+          });
+        } else if (platform === 'linux') {
+          result = await invoke('installer_create_linux', { 
+            target: config, 
+            format, 
+            output_dir: document.getElementById('output-dir').value 
+          });
+        } else if (platform === 'macos') {
+          result = await invoke('installer_create_macos', { 
+            target: config, 
+            output_dir: document.getElementById('output-dir').value 
+          });
+        }
+        
+        clearInterval(progressInterval);
+        document.getElementById('build-bar').style.width = '100%';
+        document.getElementById('build-percent').textContent = '100%';
+        document.getElementById('build-status').textContent = 'Completado';
+        
+        buildResults.push({ platform, format, path: result, timestamp: new Date().toISOString() });
+        
+        showToast(`${platform} (${format}) construido exitosamente`, 'success');
+      } catch (e) {
+        clearInterval(progressInterval);
+        document.getElementById('build-status').textContent = 'Error: ' + e.message;
+        document.getElementById('build-bar').style.background = '#ef4444';
+        showToast(`Error construyendo ${platform} (${format}): ${e.message}`, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.style.opacity = '1';
+        
+        // Show results after a delay
+        setTimeout(() => {
+          buildProgress.classList.add('hidden');
+          buildResultsDiv.classList.remove('hidden');
+          renderResults();
+        }, 1000);
+      }
+    }
+
+    function collectConfig() {
+      return {
+        name: document.getElementById('app-name').value,
+        version: document.getElementById('app-version').value,
+        description: document.getElementById('app-description').value,
+        author: document.getElementById('app-author').value,
+        license: document.getElementById('app-license').value,
+        homepage: document.getElementById('app-homepage').value,
+        executable: document.getElementById('app-executable').value,
+        resources: Array.from(document.querySelectorAll('#resources-list input')).map(i => i.value).filter(v => v),
+        dependencies: document.getElementById('app-dependencies').value.split(',').map(s => s.trim()).filter(s => s),
+        post_install_script: document.getElementById('post-install-script').value || undefined,
+        uninstall_script: document.getElementById('uninstall-script').value || undefined,
+        create_desktop_shortcut: document.getElementById('create-desktop-shortcut').checked,
+        create_start_menu_shortcut: document.getElementById('create-start-menu-shortcut').checked,
+        register_protocols: [],
+        file_associations: [],
+      };
+    }
+
+    function renderResults() {
+      resultsList.innerHTML = buildResults.map((r, i) => `
+        <div class="p-3 rounded-lg border flex items-center justify-between" style="border-color: var(--border-subtle); background: var(--surface-subtle);">
+          <div class="flex items-center gap-3">
+            <span class="text-2xl">${r.platform === 'windows' ? '🪟' : r.platform === 'linux' ? '🐧' : '🍎'}</span>
+            <div>
+              <div class="font-medium">${r.platform} (${r.format})</div>
+              <div class="text-xs text-muted-foreground font-mono truncate max-w-xs">${r.path}</div>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <button class="px-2 py-1 rounded text-xs border hover:bg-white/5 transition" style="border-color: var(--border-subtle);" onclick="navigator.clipboard.writeText('${r.path}')">Copiar ruta</button>
+            <button class="px-2 py-1 rounded text-xs text-green-400 hover:bg-green-500/10 transition" style="border-color: var(--border-subtle);">Abrir carpeta</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function showToast(message, type = 'info') {
+      const toast = document.createElement('div');
+      toast.className = 'px-4 py-2 rounded-lg text-sm font-medium animate-in';
+      toast.style.background = 'var(--glass-bg)';
+      toast.style.border = '1px solid var(--glass-border)';
+      toast.style.color = 'var(--text-main)';
+      toast.style.boxShadow = '0 14px 34px rgba(0,0,0,0.35)';
+      toast.textContent = message;
+      toastContainer.appendChild(toast);
+      setTimeout(() => toast.remove(), 3000);
+    }
+
+    // Initialize
+    init();
+  </script>
+</body>
+</html>
