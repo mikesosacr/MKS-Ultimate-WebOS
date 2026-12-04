@@ -1,24 +1,26 @@
-# MKS Ultimate WebOS — Wiki
+# MKS Ultimate WebOS — Documentación
 
-Bienvenido a la wiki del proyecto. Aquí encontrarás documentación extendida de cada módulo.
+Bienvenido a la documentación extendida del proyecto.
 
-## 📑 Páginas
+## 📑 Guías
 
-- [[Instalación]] — Guías de instalación para cada plataforma
-- [[Terminal]] — Terminal PTY, shells, atajos y temas
-- [[SSH y SFTP]] — Cliente SSH, túneles y transferencia de archivos
-- [[Herramientas]] — Catálogo completo de las 150+ herramientas detectadas
-- [[Instaladores]] — Generar AppImage, DEB, RPM, NSIS, MSI, DMG, PKG
-- [[Atajos de teclado]] — Todos los atajos globales y por ventana
-- [[Desarrollo]] — Guía para desarrolladores
+| Guía | Contenido |
+|------|-----------|
+| [Instalación](INSTALACION.md) | Guías por plataforma (Linux/Windows/macOS) |
+| [Terminal](TERMINAL.md) | Terminal PTY, shells, atajos y temas |
+| [SSH y SFTP](SSH.md) | Cliente SSH, túneles y transferencia de archivos |
+| [Herramientas](HERRAMIENTAS.md) | Catálogo de las 150+ herramientas detectadas |
+| [Instaladores](INSTALADORES.md) | Generar AppImage, DEB, RPM, NSIS, MSI, DMG, PKG |
+| [Atajos de teclado](ATAJOS.md) | Todos los atajos globales y por ventana |
+| [Desarrollo](DESARROLLO.md) | Guía para desarrolladores y arquitectura |
 
 ## 🔗 Enlaces rápidos
 
-- [Repositorio](https://github.com/$repo)
-- [Releases](https://github.com/$repo/releases)
-- [Issues](https://github.com/$repo/issues)
-- [Discussions](https://github.com/$repo/discussions)
-- [Auto-instalador Linux](https://raw.githubusercontent.com/$repo/main/install-linux-auto.sh)
+- [Repositorio](https://github.com/mikesosacr/MKS-Ultimate-WebOS)
+- [Releases](https://github.com/mikesosacr/MKS-Ultimate-WebOS/releases)
+- [Issues](https://github.com/mikesosacr/MKS-Ultimate-WebOS/issues)
+- [Discussions](https://github.com/mikesosacr/MKS-Ultimate-WebOS/discussions)
+- [Auto-instalador Linux](https://raw.githubusercontent.com/mikesosacr/MKS-Ultimate-WebOS/main/install-linux-auto.sh)
 
 ## 📸 Arquitectura
 
@@ -39,6 +41,20 @@ Ventanas externas (WebView nativas):
   • tool-scanner.html→ Escáner de herramientas
   • installer.html   → Wizard de instaladores
 ```
+
+## 🧱 Stack tecnológico
+
+| Capa | Tecnología |
+|------|-----------|
+| Shell | Tauri 2.0 (Rust) |
+| Frontend | React 18 + TypeScript + Vite |
+| Estilos | Tailwind CSS 3 + variables CSS para Aero Glass |
+| Estado | Zustand (persistido) |
+| Terminal | xterm.js 5.3 + portable-pty 0.7 |
+| SSH | ssh2 0.10 + OpenSSL |
+| Monitor | sysinfo 0.30 |
+| FS | tokio::fs + walkdir |
+| Empaquetado | NSIS, WiX, appimagetool, dpkg-deb, rpmbuild, hdiutil |
 
 ## 📄 Licencia
 
