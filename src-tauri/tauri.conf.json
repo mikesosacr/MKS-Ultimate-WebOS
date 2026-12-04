@@ -389,8 +389,7 @@
     "licenseFile": "../LICENSE",
     "windows": {
       "wix": {
-        "language": "es-ES",
-        "template": "resources/wix/main.wxs"
+        "language": "es-ES"
       },
       "nsis": {
         "installerIcon": "icons/icon.ico",
