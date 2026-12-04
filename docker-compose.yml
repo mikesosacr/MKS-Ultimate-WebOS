@@ -1,0 +1,62 @@
+services:
+  mks-ultimate-webos:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        - BUILDKIT_INLINE_CACHE=1
+    image: ghcr.io/mikesosacr/mks-ultimate-webos:latest
+    container_name: mks-webos
+    hostname: mks-webos
+    restart: unless-stopped
+
+    # X11 / Wayland (XWayland)
+    environment:
+      DISPLAY: ${DISPLAY:-:0}
+      XDG_RUNTIME_DIR: /tmp/runtime-root
+      WEBKIT_DISABLE_COMPOSITING_MODE: "1"
+      WEBKIT_DISABLE_DMABUF_RENDERER: "1"
+      GDK_BACKEND: x11
+      TZ: ${TZ:-America/Costa_Rica}
+      LANG: ${LANG:-es_ES.UTF-8}
+
+    volumes:
+      # Socket X11
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw
+      # Configuración persistente
+      - mks-config:/home/mks/.config/mks-ultimate-webos
+      # Datos persistentes
+      - mks-data:/home/mks/.local/share/mks-ultimate-webos
+      # SSH keys (montar solo si el contenedor debe hacer SSH)
+      - ${HOME}/.ssh:/home/mks/.ssh:ro
+
+    # Acceso SSH al contenedor
+    ports:
+      - "2222:22"
+
+    network_mode: host
+
+    # Permitir acceso a hardware (PTY, /dev/pts, etc.)
+    devices:
+      - /dev/dri:/dev/dri
+      - /dev/snd:/dev/snd
+
+    cap_add:
+      - SYS_PTRACE
+      - NET_ADMIN
+
+    security_opt:
+      - seccomp:unconfined
+
+    deploy:
+      resources:
+        limits:
+          memory: 4G
+        reservations:
+          memory: 1G
+
+volumes:
+  mks-config:
+    name: mks-webos-config
+  mks-data:
+    name: mks-webos-data

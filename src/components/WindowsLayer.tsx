@@ -21,14 +21,14 @@ interface WindowsLayerProps {
   onFocus: (winId: string) => void;
   onMinimize: (winId: string) => void;
   onClose: (winId: string) => void;
-  onDrag: (e: React.MouseEvent, winId: string) => void;
+  onDrag?: (e: React.MouseEvent, winId: string) => void;
 }
 
-export function WindowsLayer({ windows, onFocus, onMinimize, onClose, onDrag }: WindowsLayerProps) {
+export function WindowsLayer({ windows, onFocus, onMinimize, onClose }: WindowsLayerProps) {
   const [windowPositions, setWindowPositions] = useState<Map<string, { x: number; y: number }>>(new Map());
   const dragStateRef = useRef<{ winId: string; startX: number; startY: number; startWinX: number; startWinY: number; startW: number; startH: number; maximized: boolean } | null>(null);
   const resizeStateRef = useRef<{ winId: string; dir: string; startX: number; startY: number; startW: number; startH: number } | null>(null);
-  const snapOverlayRef = useRef<HTMLDivElement>(null);
+  const snapOverlayRef = useRef<HTMLDivElement | null>(null);
 
   // Initialize positions
   useEffect(() => {
@@ -39,11 +39,12 @@ export function WindowsLayer({ windows, onFocus, onMinimize, onClose, onDrag }: 
     setWindowPositions(newPositions);
   }, [windows]);
 
-  const handleTitlebarMouseDown = useCallback((e: React.MouseEvent<HTMLDivElement>, win: WindowState) => {
-    if (e.button !== 0) return;
-    if (e.target instanceof HTMLButtonElement) return;
-    
-    onFocus(win.id);
+  const handleTitlebarMouseDown = useCallback(
+    (e: React.MouseEvent<HTMLDivElement>, win: WindowState) => {
+      if (e.button !== 0) return;
+      if (e.target instanceof HTMLButtonElement) return;
+
+      onFocus(win.id);
     
     const startX = e.clientX;
     const startY = e.clientY;
@@ -119,12 +120,14 @@ export function WindowsLayer({ windows, onFocus, onMinimize, onClose, onDrag }: 
 
     window.addEventListener('mousemove', handleMouseMove);
     window.addEventListener('mouseup', handleMouseUp);
-  }, [onFocus]);
+  },
+  [onFocus]);
 
-  const handleResizeMouseDown = useCallback((e: React.MouseEvent<HTMLDivElement>, win: WindowState, dir: string) => {
-    e.stopPropagation();
-    e.preventDefault();
-    onFocus(win.id);
+  const handleResizeMouseDown = useCallback(
+    (e: React.MouseEvent<HTMLDivElement>, win: WindowState, dir: string) => {
+      e.stopPropagation();
+      e.preventDefault();
+      onFocus(win.id);
     
     resizeStateRef.current = {
       winId: win.id,
@@ -161,7 +164,8 @@ export function WindowsLayer({ windows, onFocus, onMinimize, onClose, onDrag }: 
 
     window.addEventListener('mousemove', handleMouseMove);
     window.addEventListener('mouseup', handleMouseUp);
-  }, [onFocus]);
+  },
+  [onFocus]);
 
   const detectEdgeSnap = (clientX: number, clientY: number) => {
     const b = { width: window.innerWidth, height: window.innerHeight - 74 };
@@ -189,7 +193,7 @@ export function WindowsLayer({ windows, onFocus, onMinimize, onClose, onDrag }: 
   // Snap overlay
   useEffect(() => {
     const overlay = document.getElementById('snap-preview-overlay');
-    if (overlay) snapOverlayRef.current = overlay;
+    if (overlay) snapOverlayRef.current = overlay as HTMLDivElement;
   }, []);
 
   return (
@@ -270,3 +274,4 @@ export function WindowsLayer({ windows, onFocus, onMinimize, onClose, onDrag }: 
     </div>
   );
 }
+

@@ -71,7 +71,6 @@ impl FileSystemManager {
             watchers: Arc::new(AsyncMutex::new(HashMap::new())),
         }
     }
-
     pub async fn read_dir(&self, path: &str) -> Result<Vec<FileEntry>> {
         let path = PathBuf::from(path);
         if !path.exists() {
@@ -413,5 +412,43 @@ impl FileSystemManager {
         {
             None
         }
+    }
+}
+
+/// Lista las unidades/root mounts disponibles del sistema.
+pub fn list_drives() -> Vec<String> {
+    #[cfg(target_os = "windows")]
+    {
+        let mut drives = Vec::new();
+        for letter in b'C'..=b'Z' {
+            let path = format!("{}:\\", letter as char);
+            if std::path::Path::new(&path).exists() {
+                drives.push(path);
+            }
+        }
+        drives
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let mut mounts = vec!["/".to_string()];
+        // Añadir puntos de montaje reales desde /proc/mounts (Linux)
+        #[cfg(target_os = "linux")]
+        if let Ok(content) = std::fs::read_to_string("/proc/mounts") {
+            for line in content.lines() {
+                let mut parts = line.split_whitespace();
+                let _device = parts.next();
+                if let Some(mount) = parts.next() {
+                    if mount.starts_with("/media/")
+                        || mount.starts_with("/mnt/")
+                        || mount.starts_with("/run/media/")
+                    {
+                        if !mounts.contains(&mount.to_string()) {
+                            mounts.push(mount.to_string());
+                        }
+                    }
+                }
+            }
+        }
+        mounts
     }
 }

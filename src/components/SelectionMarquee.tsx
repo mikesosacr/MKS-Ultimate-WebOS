@@ -1,11 +1,11 @@
 import React, { useRef, useEffect } from 'react';
 
 interface SelectionMarqueeProps {
-  ref: React.RefObject<HTMLDivElement>;
+  ref: React.MutableRefObject<HTMLDivElement | null>;
 }
 
 export function SelectionMarquee({ ref }: SelectionMarqueeProps) {
-  const marqueeRef = useRef<HTMLDivElement>(null);
+  const marqueeRef = useRef<HTMLDivElement | null>(null);
   const dragStateRef = useRef<{ startX: number; startY: number; active: boolean } | null>(null);
 
   useEffect(() => {
@@ -85,3 +85,4 @@ export function SelectionMarquee({ ref }: SelectionMarqueeProps) {
     ></div>
   );
 }
+

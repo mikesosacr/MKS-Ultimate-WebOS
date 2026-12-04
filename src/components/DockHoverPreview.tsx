@@ -1,11 +1,11 @@
 import React, { useRef } from 'react';
 
 interface DockHoverPreviewProps {
-  ref: React.RefObject<HTMLDivElement>;
+  ref: React.MutableRefObject<HTMLDivElement | null>;
 }
 
 export function DockHoverPreview({ ref }: DockHoverPreviewProps) {
-  const previewRef = useRef<HTMLDivElement>(null);
+  const previewRef = useRef<HTMLDivElement | null>(null);
 
   return (
     <div 
@@ -17,3 +17,4 @@ export function DockHoverPreview({ ref }: DockHoverPreviewProps) {
     </div>
   );
 }
+

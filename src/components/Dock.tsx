@@ -21,15 +21,12 @@ export function Dock({
   pinnedApps,
 }: DockProps) {
   const [hoveredApp, setHoveredApp] = useState<string | null>(null);
-  const previewRef = useRef<HTMLDivElement>(null);
+  const previewRef = useRef<HTMLDivElement | null>(null);
 
   const allApps = Array.from(new Set([...pinnedApps, ...runningApps]));
-  
+
   const isRunning = (appId: string) => runningApps.includes(appId);
-  const isActive = (appId: string) => {
-    // In a real implementation, this would check which window is focused
-    return false;
-  };
+  const isActive = (_appId: string) => false;
 
   const handleDockItemClick = (appId: string) => {
     onDockItemClick(appId);
@@ -45,11 +42,24 @@ export function Dock({
       preview.style.left = `${left}px`;
     }
   };
-
   const hidePreview = () => {
     setHoveredApp(null);
     const preview = document.getElementById('dock-hover-preview');
     if (preview) preview.style.display = 'none';
+  };
+
+  // Descripción corta por app para el preview al pasar el cursor.
+  const appDescriptions: Record<string, string> = {
+    explorer: 'Archivos, unidades y PC real',
+    sysmon: 'CPU, RAM, red y procesos',
+    media: 'Web Audio API y archivos locales',
+    terminal: 'Consola interactiva de comandos',
+    notepad: 'Editor de texto .txt',
+    calculator: 'Cálculo estándar',
+    paint: 'Lienzo y exportación PNG',
+    viewer: 'Imágenes con zoom y rotación',
+    settings: 'Temas, acentos y brillo',
+    clock: 'Reloj analógico y calendario',
   };
 
   return (
@@ -133,7 +143,15 @@ export function Dock({
       >
         <div id="dock-preview-title" className="text-xs font-semibold truncate">{hoveredApp}</div>
         <div id="dock-preview-sub" className="text-[11px] mt-0.5" style={{ color: 'var(--text-muted)' }}>
-          {hoveredApp ? `${runningApps.filter(w => w === hoveredApp).length} ventana${runningApps.filter(w => w === hoveredApp).length > 1 ? 's' : ''} abierta${runningApps.filter(w => w === hoveredApp).length > 1 ? 's' : ''} · Clic para alternar` : ''}
+          {hoveredApp
+            ? `${
+                runningApps.filter((w) => w === hoveredApp).length
+              } ventana${
+                runningApps.filter((w) => w === hoveredApp).length > 1 ? 's' : ''
+              } abierta${
+                runningApps.filter((w) => w === hoveredApp).length > 1 ? 's' : ''
+              } · ${appDescriptions[hoveredApp] ?? 'Clic para abrir'}`
+            : ''}
         </div>
       </div>
     </>

@@ -7,20 +7,6 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
-            mono: ['JetBrains Mono', 'monospace'],
-          },
-        }
-      }
-    };
-  </script>
   <style>
     :root {
       --accent: #0078d4;
@@ -59,6 +45,7 @@
     @keyframes slideUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
     .animate-in { animation: slideUp 0.16s ease-out; }
   </style>
+  <link rel="stylesheet" href="/src/styles/html.css" />
 </head>
 <body>
   <!-- Browser UI Overlay -->
@@ -154,7 +141,9 @@
   </div>
 
   <script type="module">
-    import { invoke, listen, WebviewWindow } from '@tauri-apps/api/core';
+    import { invoke } from '@tauri-apps/api/core';
+    import { listen } from '@tauri-apps/api/event';
+    import { WebviewWindow } from '@tauri-apps/api/webviewWindow';
     import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
 
     // State
@@ -197,10 +186,11 @@
       // Window controls
       btnClose.onclick = () => window.close();
       btnMinimize.onclick = () => window.minimize();
-      btnMaximize.onclick = () => window.maximize().then(() => {
+      btnMaximize.onclick = async () => {
+        await window.maximize();
         const isMaximized = await window.isMaximized();
         btnMaximize.textContent = isMaximized ? '❐' : '□';
-      });
+      };
       
       // Check initial maximize state
       const isMax = await window.isMaximized();
@@ -490,7 +480,7 @@
     });
 
     // Keyboard shortcuts
-    document.addEventListener('keydown', (e) => {
+    document.addEventListener('keydown', async (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key === 't') {
         e.preventDefault();
         createTab();
@@ -510,7 +500,8 @@
       }
       if (e.key === 'F11') {
         e.preventDefault();
-        window.setFullscreen(!(await window.isFullscreen()));
+        const isFull = await window.isFullscreen();
+        window.setFullscreen(!isFull);
       }
     });
 

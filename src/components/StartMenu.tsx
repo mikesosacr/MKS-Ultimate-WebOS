@@ -1,9 +1,8 @@
 import React, { useRef, useEffect, useState } from 'react';
-import { invoke } from '@tauri-apps/api/core';
 import { SVG_ICONS } from '../utils/icons';
 
 interface StartMenuProps {
-  ref: React.RefObject<HTMLAsideElement>;
+  ref: React.MutableRefObject<HTMLElement | null>;
   isOpen: boolean;
   onClose: (force?: boolean) => void;
   onAppClick: (appId: string) => void;
@@ -127,3 +126,5 @@ export function StartMenu({ ref, isOpen, onClose, onAppClick }: StartMenuProps) 
     </aside>
   );
 }
+
+

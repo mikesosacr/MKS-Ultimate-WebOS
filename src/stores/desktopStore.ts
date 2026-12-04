@@ -203,7 +203,7 @@ export const useDesktopStore = create<DesktopState>()(
     },
     
     openApp: async (appId) => {
-      const { windows, zCounter, desktopIcons } = get();
+      const { windows, zCounter } = get();
       const meta = appMeta[appId];
       if (!meta) return;
       
@@ -315,12 +315,25 @@ export const useDesktopStore = create<DesktopState>()(
     
     setWindowMaximized: (winId, maximized, prevRect) => {
       const { windows } = get();
-      const newWindows = windows.map(w => {
+      const newWindows = windows.map((w) => {
         if (w.id !== winId) return w;
         if (maximized && !w.maximized) {
-          return { ...w, prevRect: { x: w.x, y: w.y, w: w.w, h: w.h }, maximized: true };
-        } else if (!maximized && w.prevRect) {
-          return { ...w, x: w.prevRect.x, y: w.prevRect.y, w: w.prevRect.w, h: w.prevRect.h, maximized: false, prevRect: null };
+          return {
+            ...w,
+            prevRect: prevRect ?? { x: w.x, y: w.y, w: w.w, h: w.h },
+            maximized: true,
+          };
+        }
+        if (!maximized && w.prevRect) {
+          return {
+            ...w,
+            x: w.prevRect.x,
+            y: w.prevRect.y,
+            w: w.prevRect.w,
+            h: w.prevRect.h,
+            maximized: false,
+            prevRect: null,
+          };
         }
         return w;
       });

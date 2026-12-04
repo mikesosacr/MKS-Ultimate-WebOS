@@ -50,7 +50,6 @@ tauri-plugin-notification = "2"
 tauri-plugin-global-shortcut = "2"
 tauri-plugin-updater = "2"
 tauri-plugin-store = "2"
-tauri-plugin-sql = { version = "2", features = ["libsql"] }
 tauri-plugin-http = "2"
 tauri-plugin-websocket = "2"
 
@@ -101,7 +100,7 @@ tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt", "json"] }
 
 # Platform-specific
-#[cfg(target_os = "windows")]
+[target.'cfg(target_os = "windows")'.dependencies]
 windows = { version = "0.58", features = [
     "Win32_Foundation",
     "Win32_System_Threading",
@@ -113,7 +112,7 @@ windows = { version = "0.58", features = [
     "Win32_System_JobObjects",
 ] }
 
-#[cfg(target_os = "linux")]
+[target.'cfg(target_os = "linux")'.dependencies]
 libc = "0.2"
 
 # Build
@@ -121,6 +120,13 @@ tauri-build = { version = "2", features = [] }
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[[test]]
+name = "unit"
+path = "tests/unit.rs"
 
 [profile.release]
 strip = true

@@ -1,19 +1,19 @@
 import React, { useRef, useEffect } from 'react';
 
 interface SnapLayoutsPopoverProps {
-  ref: React.RefObject<HTMLDivElement>;
+  ref: React.MutableRefObject<HTMLDivElement | null>;
   targetWinId: string | null;
   onApplyLayout: (mode: string) => void;
   onClose: () => void;
 }
 
 export function SnapLayoutsPopover({ ref, targetWinId, onApplyLayout, onClose }: SnapLayoutsPopoverProps) {
-  const popoverRef = useRef<HTMLDivElement>(null);
+  const popoverRef = useRef<HTMLDivElement | null>(null);
   const closeTimerRef = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
     const popover = document.getElementById('snap-layouts-popover');
-    if (popover) popoverRef.current = popover;
+    if (popover) popoverRef.current = popover as HTMLDivElement;
 
     if (targetWinId) {
       // Position is set by the maximize button mouseEnter handler
@@ -100,3 +100,4 @@ export function SnapLayoutsPopover({ ref, targetWinId, onApplyLayout, onClose }:
     </div>
   );
 }
+

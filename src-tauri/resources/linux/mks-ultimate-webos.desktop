@@ -1,0 +1,37 @@
+[Desktop Entry]
+Type=Application
+Name=MKS Ultimate WebOS
+GenericName=Entorno de Escritorio Web
+Comment=Aero Glass + Fluent + Zorin 18.1 Native Desktop Environment
+Exec=mks-ultimate-webos %U
+Icon=mks-ultimate-webos
+Terminal=false
+Categories=Utility;Development;System;
+StartupNotify=true
+StartupWMClass=MKS Ultimate WebOS
+MimeType=x-scheme-handler/mks-webos;application/x-mks-webos;
+Actions=new-window;new-terminal;new-browser;ssh-manager;tool-scanner;installer;
+
+[Desktop Action new-window]
+Name=Nueva Ventana
+Exec=mks-ultimate-webos --new-window
+
+[Desktop Action new-terminal]
+Name=Nueva Terminal
+Exec=mks-ultimate-webos --new-terminal
+
+[Desktop Action new-browser]
+Name=Nuevo Navegador
+Exec=mks-ultimate-webos --new-browser
+
+[Desktop Action ssh-manager]
+Name=Gestor SSH
+Exec=mks-ultimate-webos --ssh-manager
+
+[Desktop Action tool-scanner]
+Name=Escáner de Herramientas
+Exec=mks-ultimate-webos --tool-scanner
+
+[Desktop Action installer]
+Name=Instalador GUI
+Exec=mks-ultimate-webos --installer

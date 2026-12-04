@@ -1,61 +1,30 @@
-//! MKS Desktop Ultimate - Native Backend
-//! Aero Glass + Fluent + Zorin 18.1 Desktop Environment
+//! MKS Ultimate WebOS - Native Backend Library
 //!
-//! This is the Rust backend providing native system integration:
-//! - Real PTY terminal (bash/PowerShell)
-//! - SSH client for VPS Ubuntu
-//! - System tool scanner
-//! - Real file system operations
-//! - Process management
-//! - WebView browser management
+//! Aero Glass + Fluent + Zorin 18.1 Native Desktop Environment
 
-#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+pub mod browser;
+pub mod config;
+pub mod filesystem;
+pub mod installer;
+pub mod scanner;
+pub mod ssh;
+pub mod system;
+pub mod terminal;
 
-use std::collections::HashMap;
-use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::sync::Arc;
 
-use anyhow::{Context, Result};
-use chrono::{DateTime, Local};
 use serde::{Deserialize, Serialize};
-use sysinfo::{System, SystemExt, ProcessExt, CpuExt, DiskExt, NetworkExt, ComponentExt};
-use tauri::{
-    AppHandle, Manager, Runtime, State, Window,
-    plugin::shell::process::CommandChild,
-    async_runtime::{self, Mutex as AsyncMutex},
-};
-use tauri_plugin_shell::{ShellExt, process::CommandEvent};
-use tauri_plugin_fs::FsExt;
-use tauri_plugin_dialog::DialogExt;
-use tauri_plugin_store::StoreExt;
-use tokio::sync::mpsc;
-use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
-use tokio::process::Command as TokioCommand;
-use portable_pty::{CommandBuilder, PtySize, native_pty_system, MasterPty, Child};
-use uuid::Uuid;
+use tauri::async_runtime::Mutex as AsyncMutex;
+use tauri::{Manager, State, Window};
 
-// ─────────────────────────────────────────────────────────────────────────────
-// MODULES
-// ─────────────────────────────────────────────────────────────────────────────
-
-mod terminal;
-mod ssh;
-mod scanner;
-mod filesystem;
-mod browser;
-mod installer;
-mod system;
-mod config;
-
-use terminal::{TerminalManager, TerminalSession, TerminalMessage, PtyWriter};
-use ssh::{SshManager, SshHost, SshSession, SftpFile};
-use scanner::{ToolScanner, ToolInfo, ScanResult};
-use filesystem::{FileSystemManager, FileEntry, FileMetadata};
-use browser::{BrowserManager, BrowserTab, BrowserHistoryEntry};
-use installer::{InstallerManager, InstallTarget, InstallProgress};
-use system::{SystemMonitor, SystemStats, ProcessInfo};
-use config::{AppConfig, SshHostConfig, TerminalConfig};
+use browser::{BrowserBookmark, BrowserHistoryEntry, BrowserManager};
+use config::AppConfig;
+use filesystem::{FileEntry, FileMetadata, FileSystemManager};
+use installer::{InstallProgress, InstallTarget, InstallerManager};
+use scanner::{ScanResult, ToolInfo, ToolScanner};
+use ssh::{SftpFile, SshHost, SshHostConfig, SshManager};
+use system::{ProcessInfo, SystemMonitor, SystemStats};
+use terminal::{TerminalManager, TerminalSession};
 
 // ─────────────────────────────────────────────────────────────────────────────
 // GLOBAL STATE
@@ -88,30 +57,31 @@ impl Default for AppState {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// TAURI COMMANDS - SYSTEM INFO
+// SYSTEM INFO
 // ─────────────────────────────────────────────────────────────────────────────
 
 #[tauri::command]
 async fn get_system_info(state: State<'_, AppState>) -> Result<SystemStats, String> {
-    state.system_monitor.get_stats().await
-        .map_err(|e| e.to_string())
+    state.system_monitor.get_stats().await.map_err(|e| e.to_string())
 }
 
 #[tauri::command]
 async fn get_process_list(state: State<'_, AppState>) -> Result<Vec<ProcessInfo>, String> {
-    state.system_monitor.get_processes().await
-        .map_err(|e| e.to_string())
+    state.system_monitor.get_processes().await.map_err(|e| e.to_string())
 }
 
 #[tauri::command]
 async fn kill_process(state: State<'_, AppState>, pid: u32) -> Result<bool, String> {
-    state.system_monitor.kill_process(pid).await
-        .map_err(|e| e.to_string())
+    state.system_monitor.kill_process(pid).await.map_err(|e| e.to_string())
 }
 
 #[tauri::command]
-async fn launch_native_app(app_path: String, args: Vec<String>, cwd: Option<String>) -> Result<u32, String> {
-    let mut cmd = TokioCommand::new(&app_path);
+async fn launch_native_app(
+    app_path: String,
+    args: Vec<String>,
+    cwd: Option<String>,
+) -> Result<u32, String> {
+    let mut cmd = tokio::process::Command::new(&app_path);
     cmd.args(&args);
     if let Some(cwd) = cwd {
         cmd.current_dir(cwd);
@@ -121,7 +91,7 @@ async fn launch_native_app(app_path: String, args: Vec<String>, cwd: Option<Stri
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// TAURI COMMANDS - TERMINAL (PTY)
+// TERMINAL (PTY)
 // ─────────────────────────────────────────────────────────────────────────────
 
 #[tauri::command]
@@ -133,30 +103,45 @@ async fn terminal_create(
     cols: Option<u16>,
     rows: Option<u16>,
 ) -> Result<String, String> {
-    let session_id = state.terminal_manager
+    state
+        .terminal_manager
         .create_session(window, shell, cwd, cols, rows)
-        .await
-        .map_err(|e| e.to_string())?;
-    Ok(session_id)
-}
-
-#[tauri::command]
-async fn terminal_write(state: State<'_, AppState>, session_id: String, data: String) -> Result<(), String> {
-    state.terminal_manager.write_to_session(&session_id, data)
         .await
         .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
-async fn terminal_resize(state: State<'_, AppState>, session_id: String, cols: u16, rows: u16) -> Result<(), String> {
-    state.terminal_manager.resize_session(&session_id, cols, rows)
+async fn terminal_write(
+    state: State<'_, AppState>,
+    session_id: String,
+    data: String,
+) -> Result<(), String> {
+    state
+        .terminal_manager
+        .write_to_session(&session_id, data)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn terminal_resize(
+    state: State<'_, AppState>,
+    session_id: String,
+    cols: u16,
+    rows: u16,
+) -> Result<(), String> {
+    state
+        .terminal_manager
+        .resize_session(&session_id, cols, rows)
         .await
         .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
 async fn terminal_close(state: State<'_, AppState>, session_id: String) -> Result<(), String> {
-    state.terminal_manager.close_session(&session_id)
+    state
+        .terminal_manager
+        .close_session(&session_id)
         .await
         .map_err(|e| e.to_string())
 }
@@ -168,44 +153,16 @@ async fn terminal_list_sessions(state: State<'_, AppState>) -> Result<Vec<Termin
 
 #[tauri::command]
 async fn terminal_get_default_shell() -> Result<String, String> {
-    #[cfg(target_os = "windows")]
-    {
-        // Detectar si hay WSL
-        if std::path::Path::new(r"C:\Windows\System32\wsl.exe").exists() {
-            Ok("wsl.exe".to_string())
-        } else if std::path::Path::new(r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe").exists() {
-            Ok("powershell.exe".to_string())
-        } else {
-            Ok("cmd.exe".to_string())
-        }
-    }
-    #[cfg(target_os = "linux")]
-    {
-        // Detectar shell del usuario
-        if let Ok(shell) = std::env::var("SHELL") {
-            Ok(shell)
-        } else {
-            Ok("/bin/bash".to_string())
-        }
-    }
-    #[cfg(target_os = "macos")]
-    {
-        if let Ok(shell) = std::env::var("SHELL") {
-            Ok(shell)
-        } else {
-            Ok("/bin/zsh".to_string())
-        }
-    }
+    Ok(terminal::default_shell())
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// TAURI COMMANDS - SSH / VPS
+// SSH / VPS
 // ─────────────────────────────────────────────────────────────────────────────
 
 #[tauri::command]
 async fn ssh_list_hosts(state: State<'_, AppState>) -> Result<Vec<SshHost>, String> {
-    state.ssh_manager.list_hosts().await
-        .map_err(|e| e.to_string())
+    state.ssh_manager.list_hosts().await.map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -215,7 +172,7 @@ async fn ssh_add_host(
     host: String,
     port: u16,
     username: String,
-    auth_type: String, // "password" | "key"
+    auth_type: String,
     password: Option<String>,
     key_path: Option<String>,
     key_passphrase: Option<String>,
@@ -231,25 +188,37 @@ async fn ssh_add_host(
         key_passphrase,
         ..Default::default()
     };
-    state.ssh_manager.add_host(config).await
+    state
+        .ssh_manager
+        .add_host(config)
+        .await
         .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
 async fn ssh_remove_host(state: State<'_, AppState>, host_id: String) -> Result<(), String> {
-    state.ssh_manager.remove_host(&host_id).await
+    state
+        .ssh_manager
+        .remove_host(&host_id)
+        .await
         .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
 async fn ssh_connect(state: State<'_, AppState>, host_id: String) -> Result<String, String> {
-    state.ssh_manager.connect(&host_id).await
+    state
+        .ssh_manager
+        .connect(&host_id)
+        .await
         .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
 async fn ssh_disconnect(state: State<'_, AppState>, session_id: String) -> Result<(), String> {
-    state.ssh_manager.disconnect(&session_id).await
+    state
+        .ssh_manager
+        .disconnect(&session_id)
+        .await
         .map_err(|e| e.to_string())
 }
 
@@ -258,26 +227,51 @@ async fn ssh_exec_command(
     state: State<'_, AppState>,
     session_id: String,
     command: String,
-) -> Result<(String, String, i32), String> { // stdout, stderr, exit_code
-    state.ssh_manager.exec_command(&session_id, &command).await
+) -> Result<(String, String, i32), String> {
+    state
+        .ssh_manager
+        .exec_command(&session_id, &command)
+        .await
         .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
-async fn ssh_sftp_list(state: State<'_, AppState>, session_id: String, path: String) -> Result<Vec<SftpFile>, String> {
-    state.ssh_manager.sftp_list(&session_id, &path).await
+async fn ssh_sftp_list(
+    state: State<'_, AppState>,
+    session_id: String,
+    path: String,
+) -> Result<Vec<SftpFile>, String> {
+    state
+        .ssh_manager
+        .sftp_list(&session_id, &path)
+        .await
         .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
-async fn ssh_sftp_read(state: State<'_, AppState>, session_id: String, path: String) -> Result<Vec<u8>, String> {
-    state.ssh_manager.sftp_read(&session_id, &path).await
+async fn ssh_sftp_read(
+    state: State<'_, AppState>,
+    session_id: String,
+    path: String,
+) -> Result<Vec<u8>, String> {
+    state
+        .ssh_manager
+        .sftp_read(&session_id, &path)
+        .await
         .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
-async fn ssh_sftp_write(state: State<'_, AppState>, session_id: String, path: String, data: Vec<u8>) -> Result<(), String> {
-    state.ssh_manager.sftp_write(&session_id, &path, data).await
+async fn ssh_sftp_write(
+    state: State<'_, AppState>,
+    session_id: String,
+    path: String,
+    data: Vec<u8>,
+) -> Result<(), String> {
+    state
+        .ssh_manager
+        .sftp_write(&session_id, &path, data)
+        .await
         .map_err(|e| e.to_string())
 }
 
@@ -288,7 +282,10 @@ async fn ssh_sftp_download(
     remote_path: String,
     local_path: String,
 ) -> Result<(), String> {
-    state.ssh_manager.sftp_download(&session_id, &remote_path, &local_path).await
+    state
+        .ssh_manager
+        .sftp_download(&session_id, &remote_path, &local_path)
+        .await
         .map_err(|e| e.to_string())
 }
 
@@ -299,7 +296,10 @@ async fn ssh_sftp_upload(
     local_path: String,
     remote_path: String,
 ) -> Result<(), String> {
-    state.ssh_manager.sftp_upload(&session_id, &local_path, &remote_path).await
+    state
+        .ssh_manager
+        .sftp_upload(&session_id, &local_path, &remote_path)
+        .await
         .map_err(|e| e.to_string())
 }
 
@@ -325,116 +325,142 @@ async fn ssh_test_connection(
         key_passphrase,
         ..Default::default()
     };
-    state.ssh_manager.test_connection(&config).await
+    state
+        .ssh_manager
+        .test_connection(&config)
+        .await
         .map_err(|e| e.to_string())
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// TAURI COMMANDS - TOOL SCANNER
+// TOOL SCANNER
 // ─────────────────────────────────────────────────────────────────────────────
 
 #[tauri::command]
 async fn scan_system_tools(state: State<'_, AppState>, deep: Option<bool>) -> Result<ScanResult, String> {
-    state.tool_scanner.scan(deep.unwrap_or(false)).await
+    state
+        .tool_scanner
+        .scan(deep.unwrap_or(false))
+        .await
         .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
-async fn get_tool_info(state: State<'_, AppState>, tool_name: String) -> Result<Option<ToolInfo>, String> {
+async fn get_tool_info(
+    state: State<'_, AppState>,
+    tool_name: String,
+) -> Result<Option<ToolInfo>, String> {
     Ok(state.tool_scanner.get_tool(&tool_name).await)
 }
 
-#[tauri::command>
-async fn launch_tool(state: State<'_, AppState>, tool_name: String, args: Vec<String>) -> Result<u32, String> {
-    state.tool_scanner.launch_tool(&tool_name, args).await
+#[tauri::command]
+async fn launch_tool(
+    state: State<'_, AppState>,
+    tool_name: String,
+    args: Vec<String>,
+) -> Result<u32, String> {
+    state
+        .tool_scanner
+        .launch_tool(&tool_name, args)
+        .await
         .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
-async fn install_tool(state: State<'_, AppState>, tool_name: String) -> Result<InstallProgress, String> {
-    state.installer_manager.install_tool(&tool_name).await
+async fn install_tool(
+    state: State<'_, AppState>,
+    tool_name: String,
+) -> Result<InstallProgress, String> {
+    state
+        .installer_manager
+        .install_tool(&tool_name)
+        .await
         .map_err(|e| e.to_string())
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// TAURI COMMANDS - FILE SYSTEM (REAL)
+// FILE SYSTEM (REAL)
 // ─────────────────────────────────────────────────────────────────────────────
 
 #[tauri::command]
 async fn fs_read_dir(state: State<'_, AppState>, path: String) -> Result<Vec<FileEntry>, String> {
-    state.fs_manager.read_dir(&path).await
-        .map_err(|e| e.to_string())
+    state.fs_manager.read_dir(&path).await.map_err(|e| e.to_string())
 }
 
 #[tauri::command]
 async fn fs_read_file(state: State<'_, AppState>, path: String) -> Result<Vec<u8>, String> {
-    state.fs_manager.read_file(&path).await
-        .map_err(|e| e.to_string())
+    state.fs_manager.read_file(&path).await.map_err(|e| e.to_string())
 }
 
 #[tauri::command]
-async fn fs_write_file(state: State<'_, AppState>, path: String, data: Vec<u8>) -> Result<(), String> {
-    state.fs_manager.write_file(&path, data).await
+async fn fs_write_file(
+    state: State<'_, AppState>,
+    path: String,
+    data: Vec<u8>,
+) -> Result<(), String> {
+    state
+        .fs_manager
+        .write_file(&path, data)
+        .await
         .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
 async fn fs_create_dir(state: State<'_, AppState>, path: String) -> Result<(), String> {
-    state.fs_manager.create_dir(&path).await
-        .map_err(|e| e.to_string())
+    state.fs_manager.create_dir(&path).await.map_err(|e| e.to_string())
 }
 
 #[tauri::command]
-async fn fs_remove(state: State<'_, AppState>, path: String, recursive: bool) -> Result<(), String> {
-    state.fs_manager.remove(&path, recursive).await
+async fn fs_remove(
+    state: State<'_, AppState>,
+    path: String,
+    recursive: bool,
+) -> Result<(), String> {
+    state
+        .fs_manager
+        .remove(&path, recursive)
+        .await
         .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
 async fn fs_copy(state: State<'_, AppState>, from: String, to: String) -> Result<(), String> {
-    state.fs_manager.copy(&from, &to).await
-        .map_err(|e| e.to_string())
+    state.fs_manager.copy(&from, &to).await.map_err(|e| e.to_string())
 }
 
 #[tauri::command]
 async fn fs_move(state: State<'_, AppState>, from: String, to: String) -> Result<(), String> {
-    state.fs_manager.move_path(&from, &to).await
+    state
+        .fs_manager
+        .move_path(&from, &to)
+        .await
         .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
-async fn fs_metadata(state: State<'_, AppState>, path: String) -> Result<FileMetadata, String> {
-    state.fs_manager.metadata(&path).await
-        .map_err(|e| e.to_string())
+async fn fs_metadata(
+    state: State<'_, AppState>,
+    path: String,
+) -> Result<FileMetadata, String> {
+    state.fs_manager.metadata(&path).await.map_err(|e| e.to_string())
 }
 
 #[tauri::command]
-async fn fs_search(state: State<'_, AppState>, root: String, pattern: String) -> Result<Vec<FileEntry>, String> {
-    state.fs_manager.search(&root, &pattern).await
+async fn fs_search(
+    state: State<'_, AppState>,
+    root: String,
+    pattern: String,
+) -> Result<Vec<FileEntry>, String> {
+    state
+        .fs_manager
+        .search(&root, &pattern)
+        .await
         .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
 async fn fs_get_drives() -> Result<Vec<String>, String> {
-    #[cfg(target_os = "windows")]
-    {
-        let mut drives = Vec::new();
-        for letter in b'C'..=b'Z' {
-            let path = format!("{}:\\", letter as char);
-            if std::path::Path::new(&path).exists() {
-                drives.push(path);
-            }
-        }
-        Ok(drives)
-    }
-    #[cfg(target_os = "linux")]
-    {
-        Ok(vec!["/".to_string()])
-    }
-    #[cfg(target_os = "macos")]
-    {
-        Ok(vec!["/".to_string()])
-    }
+    Ok(filesystem::list_drives())
 }
 
 #[tauri::command]
@@ -446,12 +472,15 @@ async fn fs_mount_network(
     username: Option<String>,
     password: Option<String>,
 ) -> Result<(), String> {
-    state.fs_manager.mount_network(&server, &share, &mount_point, username, password).await
+    state
+        .fs_manager
+        .mount_network(&server, &share, &mount_point, username, password)
+        .await
         .map_err(|e| e.to_string())
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// TAURI COMMANDS - BROWSER
+// BROWSER
 // ─────────────────────────────────────────────────────────────────────────────
 
 #[tauri::command]
@@ -460,35 +489,52 @@ async fn browser_create_tab(
     window: Window,
     url: Option<String>,
 ) -> Result<String, String> {
-    state.browser_manager.create_tab(window, url).await
+    state
+        .browser_manager
+        .create_tab(window, url)
+        .await
         .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
 async fn browser_close_tab(state: State<'_, AppState>, tab_id: String) -> Result<(), String> {
-    state.browser_manager.close_tab(&tab_id).await
+    state
+        .browser_manager
+        .close_tab(&tab_id)
+        .await
         .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
-async fn browser_navigate(state: State<'_, AppState>, tab_id: String, url: String) -> Result<(), String> {
-    state.browser_manager.navigate(&tab_id, &url).await
+async fn browser_navigate(
+    state: State<'_, AppState>,
+    tab_id: String,
+    url: String,
+) -> Result<(), String> {
+    state
+        .browser_manager
+        .navigate(&tab_id, &url)
+        .await
         .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
-async fn browser_get_history(state: State<'_, AppState>, limit: Option<usize>) -> Result<Vec<BrowserHistoryEntry>, String> {
+async fn browser_get_history(
+    state: State<'_, AppState>,
+    limit: Option<usize>,
+) -> Result<Vec<BrowserHistoryEntry>, String> {
     Ok(state.browser_manager.get_history(limit.unwrap_or(100)).await)
 }
 
 #[tauri::command]
 async fn browser_clear_history(state: State<'_, AppState>) -> Result<(), String> {
-    state.browser_manager.clear_history().await
-        .map_err(|e| e.to_string())
+    state.browser_manager.clear_history().await.map_err(|e| e.to_string())
 }
 
 #[tauri::command]
-async fn browser_get_bookmarks(state: State<'_, AppState>) -> Result<Vec<BrowserBookmark>, String> {
+async fn browser_get_bookmarks(
+    state: State<'_, AppState>,
+) -> Result<Vec<BrowserBookmark>, String> {
     Ok(state.browser_manager.get_bookmarks().await)
 }
 
@@ -498,12 +544,15 @@ async fn browser_add_bookmark(
     title: String,
     url: String,
 ) -> Result<(), String> {
-    state.browser_manager.add_bookmark(title, url).await
+    state
+        .browser_manager
+        .add_bookmark(title, url)
+        .await
         .map_err(|e| e.to_string())
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// TAURI COMMANDS - INSTALLER / DEPLOYMENT
+// INSTALLER
 // ─────────────────────────────────────────────────────────────────────────────
 
 #[tauri::command]
@@ -512,7 +561,10 @@ async fn installer_create_windows(
     target: InstallTarget,
     output_dir: String,
 ) -> Result<String, String> {
-    state.installer_manager.create_windows_installer(target, &output_dir).await
+    state
+        .installer_manager
+        .create_windows_installer(target, &output_dir)
+        .await
         .map_err(|e| e.to_string())
 }
 
@@ -520,10 +572,13 @@ async fn installer_create_windows(
 async fn installer_create_linux(
     state: State<'_, AppState>,
     target: InstallTarget,
-    format: String, // "appimage" | "deb" | "rpm" | "snap"
+    format: String,
     output_dir: String,
 ) -> Result<String, String> {
-    state.installer_manager.create_linux_installer(target, &format, &output_dir).await
+    state
+        .installer_manager
+        .create_linux_installer(target, &format, &output_dir)
+        .await
         .map_err(|e| e.to_string())
 }
 
@@ -533,7 +588,10 @@ async fn installer_create_macos(
     target: InstallTarget,
     output_dir: String,
 ) -> Result<String, String> {
-    state.installer_manager.create_macos_installer(target, &output_dir).await
+    state
+        .installer_manager
+        .create_macos_installer(target, &output_dir)
+        .await
         .map_err(|e| e.to_string())
 }
 
@@ -544,12 +602,15 @@ async fn installer_deploy_to_vps(
     remote_path: String,
     install_script: String,
 ) -> Result<(), String> {
-    state.installer_manager.deploy_to_vps(&ssh_session_id, &remote_path, &install_script).await
+    state
+        .installer_manager
+        .deploy_to_vps(&ssh_session_id, &remote_path, &install_script)
+        .await
         .map_err(|e| e.to_string())
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// TAURI COMMANDS - CONFIG
+// CONFIG
 // ─────────────────────────────────────────────────────────────────────────────
 
 #[tauri::command]
@@ -558,38 +619,26 @@ async fn config_get(state: State<'_, AppState>) -> Result<AppConfig, String> {
 }
 
 #[tauri::command]
-async fn config_update(state: State<'_, AppState>, updates: serde_json::Value) -> Result<AppConfig, String> {
+async fn config_update(
+    state: State<'_, AppState>,
+    updates: serde_json::Value,
+) -> Result<AppConfig, String> {
     let mut config = state.config.lock().await;
     if let Ok(patch) = serde_json::from_value::<AppConfig>(updates) {
         *config = patch;
     }
-    config.save().await.map_err(|e| e.to_string())?;
     Ok(config.clone())
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// BOOKMARK TYPE
+// RUN
 // ─────────────────────────────────────────────────────────────────────────────
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct BrowserBookmark {
-    pub id: String,
-    pub title: String,
-    pub url: String,
-    pub created_at: DateTime<Local>,
-    pub folder: Option<String>,
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// MAIN ENTRY POINT
-// ─────────────────────────────────────────────────────────────────────────────
-
-fn main() {
-    // Inicializar logging
+pub fn run() {
     tracing_subscriber::fmt()
         .with_env_filter(
             tracing_subscriber::EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| "mks_desktop_ultimate=info,tauri=info".into())
+                .unwrap_or_else(|_| "mks_ultimate_webos=info,tauri=info".into()),
         )
         .init();
 
@@ -604,52 +653,48 @@ fn main() {
         .plugin(tauri_plugin_global_shortcut::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_store::Builder::new().build())
-        .plugin(tauri_plugin_sql::Builder::new().build())
         .plugin(tauri_plugin_http::init())
         .plugin(tauri_plugin_websocket::init())
         .manage(AppState::default())
         .setup(|app| {
             let handle = app.handle();
-            
-            // Cargar configuración al inicio
+
+            // Cargar configuración persistida
             let config = handle.state::<AppState>().config.clone();
             tauri::async_runtime::spawn(async move {
-                if let Ok(mut cfg) = AppConfig::load().await {
+                if let Ok(mut cfg) = AppConfig::load_from_store(&handle).await {
                     *config.lock().await = cfg;
                 }
             });
 
-            // Configurar atajos globales
-            let global_shortcut = handle.global_shortcut();
-            global_shortcut.register("Ctrl+Alt+T", || {
-                // Abrir terminal
-            }).ok();
-            global_shortcut.register("Ctrl+Alt+B", || {
-                // Abrir navegador
-            }).ok();
+            // Atajos globales
+            if let Ok(global_shortcut) = handle.global_shortcut() {
+                let _ = global_shortcut.register("Ctrl+Alt+T", || {
+                    // handled por el frontend
+                });
+                let _ = global_shortcut.register("Ctrl+Alt+B", || {
+                    // handled por el frontend
+                });
+            }
 
-            // Ventana principal
+            // Mostrar ventana principal
             if let Some(main_window) = handle.get_webview_window("main") {
-                main_window.show().ok();
-                main_window.set_decorations(false).ok();
+                let _ = main_window.show();
             }
 
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            // System
             get_system_info,
             get_process_list,
             kill_process,
             launch_native_app,
-            // Terminal
             terminal_create,
             terminal_write,
             terminal_resize,
             terminal_close,
             terminal_list_sessions,
             terminal_get_default_shell,
-            // SSH
             ssh_list_hosts,
             ssh_add_host,
             ssh_remove_host,
@@ -662,12 +707,10 @@ fn main() {
             ssh_sftp_download,
             ssh_sftp_upload,
             ssh_test_connection,
-            // Tool Scanner
             scan_system_tools,
             get_tool_info,
             launch_tool,
             install_tool,
-            // File System
             fs_read_dir,
             fs_read_file,
             fs_write_file,
@@ -679,7 +722,6 @@ fn main() {
             fs_search,
             fs_get_drives,
             fs_mount_network,
-            // Browser
             browser_create_tab,
             browser_close_tab,
             browser_navigate,
@@ -687,15 +729,13 @@ fn main() {
             browser_clear_history,
             browser_get_bookmarks,
             browser_add_bookmark,
-            // Installer
             installer_create_windows,
             installer_create_linux,
             installer_create_macos,
             installer_deploy_to_vps,
-            // Config
             config_get,
             config_update,
         ])
         .run(tauri::generate_context!())
-        .expect("Error al iniciar MKS Desktop Ultimate");
+        .expect("Error al iniciar MKS Ultimate WebOS");
 }

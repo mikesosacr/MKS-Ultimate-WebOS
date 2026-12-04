@@ -1,0 +1,50 @@
+# Dependencias y artefactos
+node_modules/
+dist/
+target/
+src-tauri/target/
+src-tauri/gen/
+installers/
+dist-installers/
+
+# Git
+.git/
+.github/
+.gitignore
+.gitattributes
+
+# Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Secrets
+.env
+.env.local
+*.pem
+*.key
+*.pfx
+*.p12
+
+# Tests y coverage
+coverage/
+.nyc_output/
+*.lcov
+
+# Docs (no necesarios en runtime)
+docs/
+README.md
+CONTRIBUTING.md
+SECURITY.md
+CODE_OF_CONDUCT.md
+
+# Lockfiles de otras plataformas
+package-lock.json
+yarn.lock
+pnpm-lock.yaml

@@ -1,6 +1,7 @@
 //! SSH Manager - Native SSH/SFTP client for VPS connections
 
 use std::collections::HashMap;
+use std::io::Read;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
@@ -8,8 +9,7 @@ use std::time::Duration;
 use anyhow::{Context, Result};
 use chrono::{DateTime, Local};
 use serde::{Deserialize, Serialize};
-use ssh2::{Session, Channel, Sftp};
-use tauri::{AppHandle, Manager, State};
+use ssh2::{Session, Sftp};
 use tauri::async_runtime::{self, Mutex as AsyncMutex};
 use tokio::sync::mpsc;
 use uuid::Uuid;
@@ -404,8 +404,10 @@ impl SshManager {
                 permissions: stat.perm.unwrap_or(0),
                 owner: stat.uid.unwrap_or(0),
                 group: stat.gid.unwrap_or(0),
-                modified: DateTime::from(stat.mtime.unwrap_or(0)),
-                accessed: DateTime::from(stat.atime.unwrap_or(0)),
+                modified: DateTime::from_timestamp(stat.mtime.unwrap_or(0) as i64, 0)
+                    .unwrap_or_else(|| Local::now()),
+                accessed: DateTime::from_timestamp(stat.atime.unwrap_or(0) as i64, 0)
+                    .unwrap_or_else(|| Local::now()),
             });
         }
         

@@ -1,11 +1,11 @@
 import React, { useRef } from 'react';
 
 interface SnapPreviewOverlayProps {
-  ref: React.RefObject<HTMLDivElement>;
+  ref: React.MutableRefObject<HTMLDivElement | null>;
 }
 
 export function SnapPreviewOverlay({ ref }: SnapPreviewOverlayProps) {
-  const overlayRef = useRef<HTMLDivElement>(null);
+  const overlayRef = useRef<HTMLDivElement | null>(null);
 
   return (
     <div 
@@ -14,3 +14,4 @@ export function SnapPreviewOverlay({ ref }: SnapPreviewOverlayProps) {
     ></div>
   );
 }
+

@@ -482,8 +482,6 @@ impl AppConfig {
     const STORE_KEY: &'static str = "mks-settings";
 
     pub async fn load() -> Result<Self> {
-        // This would be called from Tauri setup with AppHandle
-        // For now, return default
         Ok(Self::default())
     }
 
@@ -503,13 +501,10 @@ impl AppConfig {
         }
     }
 
-    pub fn apply_theme(&self) {
-        // Apply theme to system
-    }
-
+    /// Genera las variables CSS del acento para inyectar en el frontend.
     pub fn get_accent_css_vars(&self) -> String {
         format!(
-            "--accent: {}; --accent-soft: {}33; --accent-glow: {};",
+            "--accent: {}; --accent-soft: {}36; --accent-glow: {};",
             self.accent_color.hex, self.accent_color.hex, self.accent_color.glow
         )
     }

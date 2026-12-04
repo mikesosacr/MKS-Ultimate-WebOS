@@ -7,20 +7,6 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
-            mono: ['JetBrains Mono', 'monospace'],
-          },
-        }
-      }
-    };
-  </script>
   <style>
     :root {
       --accent: #0078d4;
@@ -62,6 +48,7 @@
     @keyframes spin { to { transform: rotate(360deg); } }
     .animate-spin { animation: spin 1s linear infinite; }
   </style>
+  <link rel="stylesheet" href="/src/styles/html.css" />
 </head>
 <body>
   <div class="h-full flex flex-col">
@@ -316,7 +303,8 @@
   <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2"></div>
 
   <script type="module">
-    import { invoke, listen } from '@tauri-apps/api/core';
+    import { invoke } from '@tauri-apps/api/core';
+    import { listen } from '@tauri-apps/api/event';
 
     // State
     let hosts = [];
@@ -820,7 +808,8 @@
       if (!sftpSelection || !currentSessionId) return;
       
       const fileName = sftpSelection.split('/').pop();
-      const localPath = await invoke('fs_get_drives').then(drives => drives[0] + '/Downloads/' + fileName);
+      const drives = await invoke('fs_get_drives');
+      const localPath = `${drives[0] ?? 'C:/'}Downloads/${fileName}`;
       
       try {
         await invoke('ssh_sftp_download', { sessionId: currentSessionId, remotePath: sftpSelection, localPath });

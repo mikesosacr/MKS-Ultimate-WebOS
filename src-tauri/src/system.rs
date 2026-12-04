@@ -7,7 +7,7 @@ use std::time::Duration;
 use anyhow::Result;
 use chrono::{DateTime, Local};
 use serde::{Deserialize, Serialize};
-use sysinfo::{System, SystemExt, ProcessExt, CpuExt, DiskExt, NetworkExt, ComponentExt, Pid};
+use sysinfo::{Pid, System};
 use tauri::async_runtime::{self, Mutex as AsyncMutex};
 use tokio::time::interval;
 

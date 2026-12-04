@@ -1,7 +1,7 @@
 import React, { useRef, useEffect } from 'react';
 
 interface ContextMenuProps {
-  ref: React.RefObject<HTMLDivElement>;
+  ref: React.MutableRefObject<HTMLDivElement | null>;
   onCreateNote: () => void;
   onArrangeIcons: () => void;
   onToggleTheme: () => void;
@@ -17,7 +17,7 @@ export function ContextMenu({
   onOpenExplorer, 
   onOpenSettings 
 }: ContextMenuProps) {
-  const menuRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -77,3 +77,4 @@ export function ContextMenu({
     </div>
   );
 }
+

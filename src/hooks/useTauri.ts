@@ -1,12 +1,10 @@
 // Tauri API hooks for React components
 
 import { useCallback, useEffect, useState } from 'react';
-import { invoke, listen, convertFileSrc } from '@tauri-apps/api/core';
-import { open, save, message, ask, confirm } from '@tauri-apps/plugin-dialog';
-import { readDir, readFile, writeFile, createDir, remove, copyFile, renameFile, exists, BaseDirectory } from '@tauri-apps/plugin-fs';
-import { Command, ChildProcess } from '@tauri-apps/plugin-shell';
-import { getCurrentWindow, WebviewWindow } from '@tauri-apps/api/window';
-import { store } from '@tauri-apps/plugin-store';
+import { invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
+import { getCurrentWindow } from '@tauri-apps/api/window';
+import { LogicalPosition, LogicalSize } from '@tauri-apps/api/dpi';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // GENERIC INVOKE HOOK
@@ -34,7 +32,6 @@ export function useTauriCommand<TArgs extends Record<string, any>, TResult>(
       setLoading(false);
     }
   }, [command]);
-
   const reset = useCallback(() => {
     setData(null);
     setError(null);
@@ -57,7 +54,7 @@ export function useSystemStats(intervalMs = 1000) {
     
     const fetchStats = async () => {
       try {
-        const result = await invoke('get_system_info');
+        const result = await invoke<any>('get_system_info');
         if (mounted) setStats(result);
       } catch (e) {
         console.error('Failed to get system stats:', e);
@@ -82,12 +79,23 @@ export function useProcessList(intervalMs = 2000) {
   const [processes, setProcesses] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
+  const fetchProcesses = useCallback(async () => {
+    try {
+      const result = await invoke<any[]>('get_process_list');
+      setProcesses(result);
+    } catch (e) {
+      console.error('Failed to get processes:', e);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     let mounted = true;
-    
-    const fetchProcesses = async () => {
+
+    const initialFetch = async () => {
       try {
-        const result = await invoke('get_process_list');
+        const result = await invoke<any[]>('get_process_list');
         if (mounted) setProcesses(result);
       } catch (e) {
         console.error('Failed to get processes:', e);
@@ -95,26 +103,30 @@ export function useProcessList(intervalMs = 2000) {
         if (mounted) setLoading(false);
       }
     };
+    initialFetch();
+    const interval = setInterval(() => {
+      if (mounted) void fetchProcesses();
+    }, intervalMs);
 
-    fetchProcesses();
-    const interval = setInterval(fetchProcesses, intervalMs);
-    
     return () => {
       mounted = false;
       clearInterval(interval);
     };
-  }, [intervalMs]);
+  }, [intervalMs, fetchProcesses]);
 
-  const killProcess = useCallback(async (pid: number) => {
-    try {
-      await invoke('kill_process', { pid });
-      await fetchProcesses();
-      return true;
-    } catch (e) {
-      console.error('Failed to kill process:', e);
-      return false;
-    }
-  }, []);
+  const killProcess = useCallback(
+    async (pid: number) => {
+      try {
+        await invoke('kill_process', { pid });
+        await fetchProcesses();
+        return true;
+      } catch (e) {
+        console.error('Failed to kill process:', e);
+        return false;
+      }
+    },
+    [fetchProcesses],
+  );
 
   return { processes, loading, killProcess };
 }
@@ -144,8 +156,8 @@ export function useTerminal() {
     rows?: number;
   }): Promise<string | null> => {
     try {
-      const sessionId = await invoke('terminal_create', options);
-      // Sessions are managed by backend, listen for events
+      const sessionId = await invoke<string>('terminal_create', options);
+      // Las sesiones las gestiona el backend; escuchamos sus eventos.
       return sessionId;
     } catch (e) {
       console.error('Failed to create terminal:', e);
@@ -193,7 +205,6 @@ export function useTerminal() {
       return [];
     }
   }, []);
-
   const getDefaultShell = useCallback(async () => {
     try {
       return await invoke<string>('terminal_get_default_shell');
@@ -273,7 +284,7 @@ export interface SshSession {
 
 export function useSsh() {
   const [hosts, setHosts] = useState<SshHost[]>([]);
-  const [sessions, setSessions] = useState<SshSession[]>([]);
+  const [sessions] = useState<SshSession[]>([]);
 
   const listHosts = useCallback(async () => {
     try {
@@ -288,7 +299,7 @@ export function useSsh() {
 
   const addHost = useCallback(async (config: Omit<SshHost, 'id' | 'status' | 'lastConnected' | 'fingerprint'>) => {
     try {
-      const id = await invoke('ssh_add_host', config);
+      const id = await invoke<string>('ssh_add_host', config);
       await listHosts();
       return id;
     } catch (e) {
@@ -308,7 +319,7 @@ export function useSsh() {
 
   const connect = useCallback(async (hostId: string) => {
     try {
-      const sessionId = await invoke('ssh_connect', { hostId });
+      const sessionId = await invoke<string>('ssh_connect', { hostId });
       await listHosts(); // Refresh status
       return sessionId;
     } catch (e) {
@@ -328,7 +339,7 @@ export function useSsh() {
 
   const execCommand = useCallback(async (sessionId: string, command: string) => {
     try {
-      return await invoke('ssh_exec_command', { sessionId, command });
+      return await invoke<[string, string, number]>('ssh_exec_command', { sessionId, command });
     } catch (e) {
       console.error('Failed to exec SSH command:', e);
       return null;
@@ -337,7 +348,7 @@ export function useSsh() {
 
   const sftpList = useCallback(async (sessionId: string, path: string) => {
     try {
-      return await invoke('ssh_sftp_list', { sessionId, path });
+      return await invoke<any[]>('ssh_sftp_list', { sessionId, path });
     } catch (e) {
       console.error('Failed to list SFTP:', e);
       return [];
@@ -346,7 +357,7 @@ export function useSsh() {
 
   const sftpRead = useCallback(async (sessionId: string, path: string) => {
     try {
-      return await invoke('ssh_sftp_read', { sessionId, path });
+      return await invoke<Uint8Array>('ssh_sftp_read', { sessionId, path });
     } catch (e) {
       console.error('Failed to read SFTP file:', e);
       return null;
@@ -385,7 +396,7 @@ export function useSsh() {
 
   const testConnection = useCallback(async (config: Omit<SshHost, 'id' | 'status' | 'lastConnected' | 'fingerprint'>) => {
     try {
-      return await invoke('ssh_test_connection', config);
+      return await invoke<boolean>('ssh_test_connection', config);
     } catch (e) {
       console.error('Failed to test SSH connection:', e);
       return false;
@@ -442,7 +453,7 @@ export function useToolScanner() {
   const scan = useCallback(async (deep = false) => {
     setScanning(true);
     try {
-      const result = await invoke('scan_system_tools', { deep });
+      const result = await invoke<any>('scan_system_tools', { deep });
       setScanResult(result);
       return result;
     } catch (e) {
@@ -455,7 +466,7 @@ export function useToolScanner() {
 
   const getTool = useCallback(async (toolName: string) => {
     try {
-      return await invoke('get_tool_info', { toolName });
+      return await invoke<any>('get_tool_info', { toolName });
     } catch (e) {
       console.error('Failed to get tool info:', e);
       return null;
@@ -464,7 +475,7 @@ export function useToolScanner() {
 
   const launchTool = useCallback(async (toolName: string, args: string[]) => {
     try {
-      return await invoke('launch_tool', { toolName, args });
+      return await invoke<number>('launch_tool', { toolName, args });
     } catch (e) {
       console.error('Failed to launch tool:', e);
       return null;
@@ -473,7 +484,7 @@ export function useToolScanner() {
 
   const installTool = useCallback(async (toolName: string) => {
     try {
-      return await invoke('install_tool', { toolName });
+      return await invoke<any>('install_tool', { toolName });
     } catch (e) {
       console.error('Failed to install tool:', e);
       return null;
@@ -592,7 +603,7 @@ export function useFileSystem() {
 
   const metadata = useCallback(async (path: string) => {
     try {
-      return await invoke('fs_metadata', { path });
+      return await invoke<any>('fs_metadata', { path });
     } catch (e) {
       console.error('Failed to get metadata:', e);
       return null;
@@ -676,7 +687,7 @@ export function useBrowser() {
 
   const createTab = useCallback(async (url?: string) => {
     try {
-      const tabId = await invoke('browser_create_tab', { url });
+      const tabId = await invoke<string>('browser_create_tab', { url });
       return tabId;
     } catch (e) {
       console.error('Failed to create browser tab:', e);
@@ -703,7 +714,7 @@ export function useBrowser() {
 
   const getHistory = useCallback(async (limit = 100) => {
     try {
-      const result = await invoke('browser_get_history', { limit });
+      const result = await invoke<any[]>('browser_get_history', { limit });
       setHistory(result);
       return result;
     } catch (e) {
@@ -723,7 +734,7 @@ export function useBrowser() {
 
   const getBookmarks = useCallback(async () => {
     try {
-      const result = await invoke('browser_get_bookmarks');
+      const result = await invoke<any[]>('browser_get_bookmarks');
       setBookmarks(result);
       return result;
     } catch (e) {
@@ -779,7 +790,7 @@ export interface InstallTarget {
 }
 
 export function useInstaller() {
-  const [progress, setProgress] = useState<{
+  const [progress] = useState<{
     stage: string;
     progress: number;
     message: string;
@@ -787,7 +798,7 @@ export function useInstaller() {
 
   const createWindowsInstaller = useCallback(async (target: InstallTarget, outputDir: string) => {
     try {
-      const result = await invoke('installer_create_windows', { target, outputDir });
+      const result = await invoke<string>('installer_create_windows', { target, outputDir });
       return result;
     } catch (e) {
       console.error('Failed to create Windows installer:', e);
@@ -797,7 +808,7 @@ export function useInstaller() {
 
   const createLinuxInstaller = useCallback(async (target: InstallTarget, format: string, outputDir: string) => {
     try {
-      const result = await invoke('installer_create_linux', { target, format, outputDir });
+      const result = await invoke<string>('installer_create_linux', { target, format, outputDir });
       return result;
     } catch (e) {
       console.error('Failed to create Linux installer:', e);
@@ -807,7 +818,7 @@ export function useInstaller() {
 
   const createMacosInstaller = useCallback(async (target: InstallTarget, outputDir: string) => {
     try {
-      const result = await invoke('installer_create_macos', { target, outputDir });
+      const result = await invoke<string>('installer_create_macos', { target, outputDir });
       return result;
     } catch (e) {
       console.error('Failed to create macOS installer:', e);
@@ -853,7 +864,7 @@ export function useConfig() {
   useEffect(() => {
     const loadConfig = async () => {
       try {
-        const result = await invoke('config_get');
+        const result = await invoke<AppConfig>('config_get');
         setConfigState(result);
       } catch (e) {
         console.error('Failed to load config:', e);
@@ -866,7 +877,7 @@ export function useConfig() {
 
   const updateConfig = useCallback(async (updates: Partial<AppConfig>) => {
     try {
-      const result = await invoke('config_update', { updates });
+      const result = await invoke<AppConfig>('config_update', { updates });
       setConfigState(result);
       return result;
     } catch (e) {
@@ -898,8 +909,14 @@ export function useWindow() {
   const close = useCallback(() => window.close(), [window]);
   const setFullscreen = useCallback((fullscreen: boolean) => window.setFullscreen(fullscreen), [window]);
   const setTitle = useCallback((title: string) => window.setTitle(title), [window]);
-  const setSize = useCallback((width: number, height: number) => window.setSize({ width, height }), [window]);
-  const setPosition = useCallback((x: number, y: number) => window.setPosition({ x, y }), [window]);
+  const setSize = useCallback(
+    (width: number, height: number) => window.setSize(new LogicalSize(width, height)),
+    [window],
+  );
+  const setPosition = useCallback(
+    (x: number, y: number) => window.setPosition(new LogicalPosition(x, y)),
+    [window],
+  );
   const center = useCallback(() => window.center(), [window]);
   const focus = useCallback(() => window.setFocus(), [window]);
   const show = useCallback(() => window.show(), [window]);
@@ -948,3 +965,5 @@ export function useNotifications() {
 
   return { requestPermission, show };
 }
+
+

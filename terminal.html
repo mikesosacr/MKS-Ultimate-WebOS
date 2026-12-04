@@ -7,20 +7,6 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
-            mono: ['JetBrains Mono', 'monospace'],
-          },
-        }
-      }
-    };
-  </script>
   <style>
     :root {
       --accent: #0078d4;
@@ -41,7 +27,7 @@
     .glass { background: var(--glass-bg); backdrop-filter: blur(24px) saturate(165%); border: 1px solid var(--glass-border); }
     
     #terminal-container { position: fixed; top: 0; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; }
-    #terminal-header { height: 38px; border-bottom: 1px solid var(--border-subtle); background: linear-gradient(180deg, rgba(255,255,255,0.08), rgba(0,0,0,0.1)); display: flex; items-center; justify-content: space-between; padding: 0 12px; }
+    #terminal-header { height: 38px; border-bottom: 1px solid var(--border-subtle); background: linear-gradient(180deg, rgba(255,255,255,0.08), rgba(0,0,0,0.1)); display: flex; align-items: center; justify-content: space-between; padding: 0 12px; }
     #terminal-body { flex: 1; overflow: hidden; position: relative; }
     
     .tab-btn { transition: all 0.14s ease; }
@@ -65,6 +51,7 @@
     @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
     .cursor-blink { animation: blink 1s infinite; }
   </style>
+  <link rel="stylesheet" href="/src/styles/html.css" />
 </head>
 <body>
   <div id="terminal-container">
@@ -123,7 +110,9 @@
   <script src="https://unpkg.com/@xterm/xterm@5.3.0/css/xterm.css"></script>
 
   <script type="module">
-    import { invoke, listen, WebviewWindow } from '@tauri-apps/api/core';
+    import { invoke } from '@tauri-apps/api/core';
+    import { listen } from '@tauri-apps/api/event';
+    import { WebviewWindow } from '@tauri-apps/api/webviewWindow';
     import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
     import { Terminal } from 'https://unpkg.com/xterm@5.3.0/lib/xterm.js';
     import { FitAddon } from 'https://unpkg.com/xterm-addon-fit@0.8.0/lib/xterm-addon-fit.js';
@@ -456,7 +445,10 @@
       // F11: Fullscreen
       if (e.key === 'F11') {
         e.preventDefault();
-        window.setFullscreen(!(async () => await window.isFullscreen())());
+        (async () => {
+          const isFull = await window.isFullscreen();
+          window.setFullscreen(!isFull);
+        })();
       }
     }
 

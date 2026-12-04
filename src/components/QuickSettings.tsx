@@ -1,8 +1,7 @@
-import React, { useRef, useEffect } from 'react';
-import { invoke } from '@tauri-apps/api/core';
+import React from 'react';
 
 interface QuickSettingsProps {
-  ref: React.RefObject<HTMLAsideElement>;
+  ref: React.MutableRefObject<HTMLElement | null>;
   isOpen: boolean;
   onClose: (force?: boolean) => void;
   onThemeToggle: () => void;
@@ -146,3 +145,5 @@ export function QuickSettings({
     </aside>
   );
 }
+
+
