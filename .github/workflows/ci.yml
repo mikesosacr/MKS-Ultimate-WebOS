@@ -202,6 +202,22 @@ jobs:
           chmod +x /tmp/appimagetool
           sudo mv /tmp/appimagetool /usr/local/bin/appimagetool
 
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Approve install scripts
+        run: npm install-scripts approve esbuild sharp || true
+
+      - name: Rebuild native deps
+        run: npm rebuild esbuild sharp || true
+
+
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
 
@@ -246,6 +262,21 @@ jobs:
 
       - name: Install WiX Toolset
         run: choco install wixtoolset -y
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Approve install scripts
+        run: npm install-scripts approve esbuild sharp || true
+
+      - name: Rebuild native deps
+        run: npm rebuild esbuild sharp || true
+
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -299,6 +330,22 @@ jobs:
     if: github.event_name != 'pull_request'
     steps:
       - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Approve install scripts
+        run: npm install-scripts approve esbuild sharp || true
+
+      - name: Rebuild native deps
+        run: npm rebuild esbuild sharp || true
+
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -384,6 +431,22 @@ jobs:
             build-essential \
             gcc-aarch64-linux-gnu \
             g++-aarch64-linux-gnu
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Approve install scripts
+        run: npm install-scripts approve esbuild sharp || true
+
+      - name: Rebuild native deps
+        run: npm rebuild esbuild sharp || true
+
 
       - name: Download frontend artifacts
         uses: actions/download-artifact@v4
