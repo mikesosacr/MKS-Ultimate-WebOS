@@ -194,10 +194,7 @@ impl SshManager {
     pub async fn connect(&self, host_id: &str) -> Result<String> {
         let host = {
             let hosts = self.hosts.lock().await;
-            hosts
-                .get(host_id)
-                .cloned()
-                .ok_or_else(|| anyhow::anyhow!("Host no encontrado"))?
+            hosts.get(host_id).cloned().ok_or_else(|| anyhow::anyhow!("Host no encontrado"))?
         };
 
         {
@@ -255,9 +252,7 @@ impl SshManager {
             ..Default::default()
         };
 
-        let handler = SshClientHandler {
-            server_fingerprint: Arc::new(Mutex::new(None)),
-        };
+        let handler = SshClientHandler { server_fingerprint: Arc::new(Mutex::new(None)) };
         let fingerprint_slot = handler.server_fingerprint.clone();
 
         let mut handle = tokio::time::timeout(
@@ -287,11 +282,7 @@ impl SshManager {
 
                 // `best_supported_rsa_hash` devuelve `Option<Option<HashAlg>>`;
                 // `PrivateKeyWithHashAlg::new` espera `Option<HashAlg>`.
-                let hash_alg = handle
-                    .best_supported_rsa_hash()
-                    .await
-                    .unwrap_or(None)
-                    .flatten();
+                let hash_alg = handle.best_supported_rsa_hash().await.unwrap_or(None).flatten();
                 let key = Arc::new(key);
                 let private_key = PrivateKeyWithHashAlg::new(key, hash_alg);
                 handle
@@ -316,17 +307,15 @@ impl SshManager {
         let p = Path::new(&expanded);
 
         if !p.exists() {
-            return Err(anyhow::anyhow!(
-                "Archivo de llave privada no encontrado: {}",
-                p.display()
-            ));
+            return Err(anyhow::anyhow!("Archivo de llave privada no encontrado: {}", p.display()));
         }
 
         match load_secret_key(p, passphrase) {
             Ok(key) => Ok(key),
             Err(_) if passphrase.is_some() => {
                 // Reintento sin passphrase (llaves sin cifrar).
-                load_secret_key(p, None).context("No se pudo cargar la llave privada (passphrase incorrecta)")
+                load_secret_key(p, None)
+                    .context("No se pudo cargar la llave privada (passphrase incorrecta)")
             }
             Err(e) => Err(anyhow::anyhow!("No se pudo cargar la llave privada: {e}")),
         }
@@ -345,9 +334,7 @@ impl SshManager {
         let session = self.sessions.lock().await.remove(session_id);
         if let Some(active) = session {
             let handle = active.handle.lock().await;
-            let _ = handle
-                .disconnect(Disconnect::ByApplication, "", "English")
-                .await;
+            let _ = handle.disconnect(Disconnect::ByApplication, "", "English").await;
         }
         Ok(())
     }
@@ -373,15 +360,10 @@ impl SshManager {
         }
 
         let mut handle = handle.lock().await;
-        let mut channel = handle
-            .channel_open_session()
-            .await
-            .context("No se pudo abrir el canal SSH")?;
+        let mut channel =
+            handle.channel_open_session().await.context("No se pudo abrir el canal SSH")?;
 
-        channel
-            .exec(true, command)
-            .await
-            .context("No se pudo ejecutar el comando remoto")?;
+        channel.exec(true, command).await.context("No se pudo ejecutar el comando remoto")?;
 
         let mut stdout = String::new();
         let mut stderr = String::new();
@@ -433,10 +415,8 @@ impl SshManager {
         }
 
         let mut handle = handle.lock().await;
-        let channel = handle
-            .channel_open_session()
-            .await
-            .context("No se pudo abrir el canal para SFTP")?;
+        let channel =
+            handle.channel_open_session().await.context("No se pudo abrir el canal para SFTP")?;
 
         channel
             .request_subsystem(true, "sftp")
@@ -458,9 +438,7 @@ impl SshManager {
     pub async fn sftp_list(&self, session_id: &str, path: &str) -> Result<Vec<SftpFile>> {
         let slot = self.ensure_sftp(session_id).await?;
         let mut guard = slot.lock().await;
-        let sftp = guard
-            .as_mut()
-            .ok_or_else(|| anyhow::anyhow!("Sesión SFTP no disponible"))?;
+        let sftp = guard.as_mut().ok_or_else(|| anyhow::anyhow!("Sesión SFTP no disponible"))?;
 
         let entries = sftp
             .read_dir(path)
@@ -530,12 +508,10 @@ impl SshManager {
         }
 
         // Directorios primero, luego archivos, orden alfabético.
-        files.sort_by(|a, b| {
-            match (a.is_dir, b.is_dir) {
-                (true, false) => std::cmp::Ordering::Less,
-                (false, true) => std::cmp::Ordering::Greater,
-                _ => a.name.to_lowercase().cmp(&b.name.to_lowercase()),
-            }
+        files.sort_by(|a, b| match (a.is_dir, b.is_dir) {
+            (true, false) => std::cmp::Ordering::Less,
+            (false, true) => std::cmp::Ordering::Greater,
+            _ => a.name.to_lowercase().cmp(&b.name.to_lowercase()),
         });
 
         Ok(files)
@@ -544,9 +520,7 @@ impl SshManager {
     pub async fn sftp_read(&self, session_id: &str, path: &str) -> Result<Vec<u8>> {
         let slot = self.ensure_sftp(session_id).await?;
         let mut guard = slot.lock().await;
-        let sftp = guard
-            .as_mut()
-            .ok_or_else(|| anyhow::anyhow!("Sesión SFTP no disponible"))?;
+        let sftp = guard.as_mut().ok_or_else(|| anyhow::anyhow!("Sesión SFTP no disponible"))?;
 
         let mut file = sftp
             .open(path)
@@ -554,9 +528,7 @@ impl SshManager {
             .with_context(|| format!("No se pudo abrir el archivo remoto: {path}"))?;
 
         let mut buffer = Vec::new();
-        file.read_to_end(&mut buffer)
-            .await
-            .context("Error leyendo el archivo remoto")?;
+        file.read_to_end(&mut buffer).await.context("Error leyendo el archivo remoto")?;
 
         Ok(buffer)
     }
@@ -564,27 +536,25 @@ impl SshManager {
     pub async fn sftp_write(&self, session_id: &str, path: &str, data: Vec<u8>) -> Result<()> {
         let slot = self.ensure_sftp(session_id).await?;
         let mut guard = slot.lock().await;
-        let sftp = guard
-            .as_mut()
-            .ok_or_else(|| anyhow::anyhow!("Sesión SFTP no disponible"))?;
+        let sftp = guard.as_mut().ok_or_else(|| anyhow::anyhow!("Sesión SFTP no disponible"))?;
 
         let mut file = sftp
-            .open_with_flags(
-                path,
-                OpenFlags::CREATE | OpenFlags::TRUNCATE | OpenFlags::WRITE,
-            )
+            .open_with_flags(path, OpenFlags::CREATE | OpenFlags::TRUNCATE | OpenFlags::WRITE)
             .await
             .with_context(|| format!("No se pudo crear el archivo remoto: {path}"))?;
 
-        file.write_all(&data)
-            .await
-            .context("Error escribiendo el archivo remoto")?;
+        file.write_all(&data).await.context("Error escribiendo el archivo remoto")?;
         file.flush().await.ok();
 
         Ok(())
     }
 
-    pub async fn sftp_download(&self, session_id: &str, remote_path: &str, local_path: &str) -> Result<()> {
+    pub async fn sftp_download(
+        &self,
+        session_id: &str,
+        remote_path: &str,
+        local_path: &str,
+    ) -> Result<()> {
         let data = self.sftp_read(session_id, remote_path).await?;
         tokio::fs::write(local_path, data)
             .await
@@ -592,7 +562,12 @@ impl SshManager {
         Ok(())
     }
 
-    pub async fn sftp_upload(&self, session_id: &str, local_path: &str, remote_path: &str) -> Result<()> {
+    pub async fn sftp_upload(
+        &self,
+        session_id: &str,
+        local_path: &str,
+        remote_path: &str,
+    ) -> Result<()> {
         let data = tokio::fs::read(local_path)
             .await
             .with_context(|| format!("No se pudo leer el archivo local: {local_path}"))?;
@@ -603,9 +578,7 @@ impl SshManager {
         match Self::establish_connection(config.clone()).await {
             Ok((handle, _)) => {
                 let mut handle = handle;
-                let _ = handle
-                    .disconnect(Disconnect::ByApplication, "", "English")
-                    .await;
+                let _ = handle.disconnect(Disconnect::ByApplication, "", "English").await;
                 Ok(true)
             }
             Err(_) => Ok(false),
@@ -632,9 +605,6 @@ pub fn normalize_remote_path(path: &str) -> String {
 
 /// Helper para construir rutas de descarga locales.
 pub fn local_download_path(drives: &[String], file_name: &str) -> PathBuf {
-    let base = drives
-        .first()
-        .map(|d| d.trim_end_matches(['\\', '/']))
-        .unwrap_or("C:");
+    let base = drives.first().map(|d| d.trim_end_matches(['\\', '/'])).unwrap_or("C:");
     PathBuf::from(format!("{base}/Downloads/{file_name}"))
 }

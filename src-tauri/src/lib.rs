@@ -580,10 +580,14 @@ pub fn run() {
             use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
             use tauri::tray::TrayIconBuilder;
 
-            let show_item = MenuItem::with_id(handle, "show", "Mostrar MKS Desktop", true, None::<&str>)?;
-            let terminal_item = MenuItem::with_id(handle, "terminal", "Nueva Terminal", true, None::<&str>)?;
-            let browser_item = MenuItem::with_id(handle, "browser", "Navegador", true, None::<&str>)?;
-            let settings_item = MenuItem::with_id(handle, "settings", "Ajustes", true, None::<&str>)?;
+            let show_item =
+                MenuItem::with_id(handle, "show", "Mostrar MKS Desktop", true, None::<&str>)?;
+            let terminal_item =
+                MenuItem::with_id(handle, "terminal", "Nueva Terminal", true, None::<&str>)?;
+            let browser_item =
+                MenuItem::with_id(handle, "browser", "Navegador", true, None::<&str>)?;
+            let settings_item =
+                MenuItem::with_id(handle, "settings", "Ajustes", true, None::<&str>)?;
             let sep1 = PredefinedMenuItem::separator(handle)?;
             let sep2 = PredefinedMenuItem::separator(handle)?;
             let quit_item = MenuItem::with_id(handle, "quit", "Salir", true, None::<&str>)?;

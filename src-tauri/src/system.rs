@@ -228,11 +228,7 @@ impl SystemMonitor {
             used,
             free: system.free_memory(),
             available: system.available_memory(),
-            usage_percent: if total > 0 {
-                (used as f32 / total as f32) * 100.0
-            } else {
-                0.0
-            },
+            usage_percent: if total > 0 { (used as f32 / total as f32) * 100.0 } else { 0.0 },
         }
     }
 
@@ -244,11 +240,7 @@ impl SystemMonitor {
             used,
             free: system.free_swap(),
             available: system.free_swap(),
-            usage_percent: if total > 0 {
-                (used as f32 / total as f32) * 100.0
-            } else {
-                0.0
-            },
+            usage_percent: if total > 0 { (used as f32 / total as f32) * 100.0 } else { 0.0 },
         }
     }
 
@@ -283,11 +275,7 @@ impl SystemMonitor {
             .collect()
     }
 
-    async fn get_network_stats(
-        &self,
-        networks: &Networks,
-        delta: f32,
-    ) -> Vec<NetworkStats> {
+    async fn get_network_stats(&self, networks: &Networks, delta: f32) -> Vec<NetworkStats> {
         let mut last = self.last_network.lock().await;
         let mut out = Vec::new();
 
@@ -345,11 +333,7 @@ impl SystemMonitor {
                 ProcessInfo {
                     pid: p.pid().as_u32(),
                     name: p.name().to_string_lossy().to_string(),
-                    cmd: p
-                        .cmd()
-                        .iter()
-                        .map(|s| s.to_string_lossy().to_string())
-                        .collect(),
+                    cmd: p.cmd().iter().map(|s| s.to_string_lossy().to_string()).collect(),
                     cpu_usage: p.cpu_usage(),
                     memory: p.memory(),
                     virtual_memory: p.virtual_memory(),
@@ -364,9 +348,7 @@ impl SystemMonitor {
             .collect();
 
         processes.sort_by(|a, b| {
-            b.cpu_usage
-                .partial_cmp(&a.cpu_usage)
-                .unwrap_or(std::cmp::Ordering::Equal)
+            b.cpu_usage.partial_cmp(&a.cpu_usage).unwrap_or(std::cmp::Ordering::Equal)
         });
 
         processes.into_iter().take(50).collect()
@@ -376,10 +358,8 @@ impl SystemMonitor {
         #[cfg(not(target_os = "windows"))]
         {
             use std::process::Command;
-            let output = Command::new("ps")
-                .args(["-o", "user=", "-p", &pid.to_string()])
-                .output()
-                .ok()?;
+            let output =
+                Command::new("ps").args(["-o", "user=", "-p", &pid.to_string()]).output().ok()?;
             let user = String::from_utf8_lossy(&output.stdout).trim().to_string();
             if user.is_empty() {
                 None
@@ -407,11 +387,7 @@ impl SystemMonitor {
             }
         }
 
-        LoadAverage {
-            one: 0.0,
-            five: 0.0,
-            fifteen: 0.0,
-        }
+        LoadAverage { one: 0.0, five: 0.0, fifteen: 0.0 }
     }
 
     pub async fn get_processes(&self) -> Result<Vec<ProcessInfo>> {

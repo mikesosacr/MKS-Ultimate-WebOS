@@ -91,11 +91,7 @@ impl FileSystemManager {
                     let full_path = entry_path.to_string_lossy().to_string();
 
                     let mime_type = if metadata.is_file() {
-                        Some(
-                            mime_guess::from_path(&entry_path)
-                                .first_or_octet_stream()
-                                .to_string(),
-                        )
+                        Some(mime_guess::from_path(&entry_path).first_or_octet_stream().to_string())
                     } else {
                         None
                     };
@@ -270,9 +266,7 @@ impl FileSystemManager {
                     size: meta.len(),
                     mime_type: if meta.is_file() {
                         Some(
-                            mime_guess::from_path(entry.path())
-                                .first_or_octet_stream()
-                                .to_string(),
+                            mime_guess::from_path(entry.path()).first_or_octet_stream().to_string(),
                         )
                     } else {
                         None
@@ -346,13 +340,8 @@ impl FileSystemManager {
             let drive = format!("{}:", drive_letter);
             let share_path = format!("\\\\{}\\{}", server, share);
 
-            let mut args: Vec<String> = vec![
-                "/c".to_string(),
-                "net".to_string(),
-                "use".to_string(),
-                drive,
-                share_path,
-            ];
+            let mut args: Vec<String> =
+                vec!["/c".to_string(), "net".to_string(), "use".to_string(), drive, share_path];
 
             if let Some(user) = username {
                 args.push("/user:".to_string());

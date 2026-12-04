@@ -401,15 +401,11 @@ FunctionEnd
 
     /// Instala una herramienta del sistema usando el comando nativo de la distro.
     pub async fn install_tool(&self, tool_name: &str) -> Result<InstallProgress> {
-        self.emit_progress(
-            "installing",
-            0.1,
-            &format!("Instalando {tool_name}..."),
-        )
-        .await;
+        self.emit_progress("installing", 0.1, &format!("Instalando {tool_name}...")).await;
 
-        let command = Self::install_command_for(tool_name)
-            .ok_or_else(|| anyhow::anyhow!("No se conoce el método de instalación para {tool_name}"))?;
+        let command = Self::install_command_for(tool_name).ok_or_else(|| {
+            anyhow::anyhow!("No se conoce el método de instalación para {tool_name}")
+        })?;
 
         let output = Command::new("bash")
             .arg("-lc")
@@ -422,9 +418,7 @@ FunctionEnd
 
         if !output.status.success() {
             self.emit_progress("error", 1.0, &stderr).await;
-            return Err(anyhow::anyhow!(
-                "Falló la instalación de {tool_name}: {stderr}"
-            ));
+            return Err(anyhow::anyhow!("Falló la instalación de {tool_name}: {stderr}"));
         }
 
         self.emit_progress("complete", 1.0, &format!("{tool_name} instalado")).await;
@@ -467,9 +461,10 @@ FunctionEnd
             ("ubuntu" | "debian" | "linuxmint" | "pop" | "elementary" | "zorin", "htop") => {
                 "sudo apt-get update && sudo apt-get install -y htop".to_string()
             }
-            ("ubuntu" | "debian" | "linuxmint" | "pop" | "elementary" | "zorin", "build-essential") => {
-                "sudo apt-get update && sudo apt-get install -y build-essential".to_string()
-            }
+            (
+                "ubuntu" | "debian" | "linuxmint" | "pop" | "elementary" | "zorin",
+                "build-essential",
+            ) => "sudo apt-get update && sudo apt-get install -y build-essential".to_string(),
             ("fedora" | "rhel" | "centos" | "rocky" | "almalinux", "git") => {
                 "sudo dnf install -y git".to_string()
             }
@@ -638,10 +633,7 @@ FunctionEnd
             } else {
                 fs::copy(
                     res_path,
-                    appdir
-                        .join("usr/share")
-                        .join(&app_name)
-                        .join(res_path.file_name().unwrap()),
+                    appdir.join("usr/share").join(&app_name).join(res_path.file_name().unwrap()),
                 )
                 .await?;
             }
@@ -1209,6 +1201,3 @@ parts:
         Ok(())
     }
 }
-
-
-

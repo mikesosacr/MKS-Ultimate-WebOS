@@ -131,9 +131,7 @@ impl TerminalManager {
             Arc::new(Mutex::new(Some(pair.master)));
 
         let writer = {
-            let m = master
-                .lock()
-                .map_err(|_| anyhow::anyhow!("PTY master poisoned"))?;
+            let m = master.lock().map_err(|_| anyhow::anyhow!("PTY master poisoned"))?;
             m.as_ref()
                 .map(|m| m.take_writer())
                 .transpose()
@@ -142,9 +140,7 @@ impl TerminalManager {
         };
 
         let reader = {
-            let m = master
-                .lock()
-                .map_err(|_| anyhow::anyhow!("PTY master poisoned"))?;
+            let m = master.lock().map_err(|_| anyhow::anyhow!("PTY master poisoned"))?;
             m.as_ref()
                 .map(|m| m.try_clone_reader())
                 .transpose()
