@@ -111,12 +111,12 @@ impl InstallerManager {
         // Find generated installer
         let installer_name = format!("{}-{}-setup.exe", target.name, target.version);
         let installer_path = output_path.join(&installer_name);
-        
+
         if !installer_path.exists() {
             // Try alternative names
-            let entries = fs::read_dir(&output_path).await?;
+            let entries = std::fs::read_dir(output_path).context("Failed to list output dir")?;
             for entry in entries {
-                let entry = entry?;
+                let entry = entry.context("Failed to read directory entry")?;
                 let name = entry.file_name().to_string_lossy().to_string();
                 if name.ends_with(".exe") && name.contains(&target.name) {
                     return Ok(entry.path().to_string_lossy().to_string());
@@ -130,7 +130,8 @@ impl InstallerManager {
     }
 
     async fn generate_nsis_script(&self, target: &InstallTarget) -> Result<String> {
-        let script = format!(r#"
+        let script = format!(
+            r#"
 ; MKS Desktop Ultimate - NSIS Installer Script
 ; Generated automatically
 
@@ -240,56 +241,69 @@ Function RunApplication
     Exec '"$INSTDIR\{executable_name}"'
 FunctionEnd
 "#,
-            name = target.name,
-            version = target.version,
-            icon = target.icon.as_deref().unwrap_or("icon.ico"),
+            name = target.name.clone(),
+            version = target.version.clone(),
+            icon = target.icon.clone().unwrap_or_else(|| "icon.ico".to_string()),
             license_file = "LICENSE.txt",
-            executable = target.executable,
+            homepage = target.homepage.clone(),
+            author = target.author.clone(),
+            executable = target.executable.clone(),
             executable_name = Path::new(&target.executable).file_name().unwrap().to_string_lossy(),
             resources_section = self.generate_nsis_resources(&target.resources),
-            shortcuts_section = if target.create_desktop_shortcut || target.create_start_menu_shortcut {
-                let mut s = String::new();
-                if target.create_desktop_shortcut {
-                    s.push_str(&format!(
-                        "CreateShortCut \"$DESKTOP\\{}.lnk\" \"$INSTDIR\\{}\"\n",
-                        target.name,
-                        Path::new(&target.executable).file_name().unwrap().to_string_lossy()
-                    ));
-                }
-                if target.create_start_menu_shortcut {
-                    s.push_str(&format!(
-                        "CreateDirectory \"$SMPROGRAMS\\{}\"\n",
-                        target.name
-                    ));
-                    s.push_str(&format!(
-                        "CreateShortCut \"$SMPROGRAMS\\{}\\{}.lnk\" \"$INSTDIR\\{}\"\n",
-                        target.name,
-                        target.name,
-                        Path::new(&target.executable).file_name().unwrap().to_string_lossy()
-                    ));
-                }
-                s
-            } else {
-                String::new()
-            },
-            file_associations_section = self.generate_nsis_file_associations(&target.file_associations),
-            protocol_handlers_section = self.generate_nsis_protocols(&target.register_protocols, &target.executable),
-            post_install_section = target.post_install_script.as_ref().map(|s| format!("    ExecWait '{}'\n", s)).unwrap_or_default(),
-            uninstall_shortcuts_section = if target.create_desktop_shortcut || target.create_start_menu_shortcut {
-                let mut s = String::new();
-                if target.create_desktop_shortcut {
-                    s.push_str(&format!("    Delete \"$DESKTOP\\{}.lnk\"\n", target.name));
-                }
-                if target.create_start_menu_shortcut {
-                    s.push_str(&format!("    RMDir /r \"$SMPROGRAMS\\{}\"\n", target.name));
-                }
-                s
-            } else {
-                String::new()
-            },
-            uninstall_file_associations_section = self.generate_nsis_uninstall_file_associations(&target.file_associations),
-            uninstall_protocol_handlers_section = self.generate_nsis_uninstall_protocols(&target.register_protocols),
-            uninstall_script_section = target.uninstall_script.as_ref().map(|s| format!("    ExecWait '{}'\n", s)).unwrap_or_default(),
+            shortcuts_section =
+                if target.create_desktop_shortcut || target.create_start_menu_shortcut {
+                    let mut s = String::new();
+                    if target.create_desktop_shortcut {
+                        s.push_str(&format!(
+                            "CreateShortCut \"$DESKTOP\\{}.lnk\" \"$INSTDIR\\{}\"\n",
+                            target.name,
+                            Path::new(&target.executable).file_name().unwrap().to_string_lossy()
+                        ));
+                    }
+                    if target.create_start_menu_shortcut {
+                        s.push_str(&format!("CreateDirectory \"$SMPROGRAMS\\{}\"\n", target.name));
+                        s.push_str(&format!(
+                            "CreateShortCut \"$SMPROGRAMS\\{}\\{}.lnk\" \"$INSTDIR\\{}\"\n",
+                            target.name,
+                            target.name,
+                            Path::new(&target.executable).file_name().unwrap().to_string_lossy()
+                        ));
+                    }
+                    s
+                } else {
+                    String::new()
+                },
+            file_associations_section =
+                self.generate_nsis_file_associations(&target.file_associations),
+            protocol_handlers_section =
+                self.generate_nsis_protocols(&target.register_protocols, &target.executable),
+            post_install_section = target
+                .post_install_script
+                .as_ref()
+                .map(|s| format!("    ExecWait '{}'\n", s))
+                .unwrap_or_default(),
+            uninstall_shortcuts_section =
+                if target.create_desktop_shortcut || target.create_start_menu_shortcut {
+                    let mut s = String::new();
+                    if target.create_desktop_shortcut {
+                        s.push_str(&format!("    Delete \"$DESKTOP\\{}.lnk\"\n", target.name));
+                    }
+                    if target.create_start_menu_shortcut {
+                        s.push_str(&format!("    RMDir /r \"$SMPROGRAMS\\{}\"\n", target.name));
+                    }
+                    s
+                } else {
+                    String::new()
+                },
+            uninstall_file_associations_section =
+                self.generate_nsis_uninstall_file_associations(&target.file_associations),
+            uninstall_protocol_handlers_section =
+                self.generate_nsis_uninstall_protocols(&target.register_protocols),
+            uninstall_script_section = target
+                .uninstall_script
+                .as_ref()
+                .map(|s| format!("    ExecWait '{}'\n", s))
+                .unwrap_or_default(),
             estimated_size_kb = target.resources.iter().map(|_| 1000).sum::<u32>() + 50000,
         );
 
@@ -350,17 +364,19 @@ FunctionEnd
         s
     }
 
-    fn generate_nsis_uninstall_file_associations(&self, associations: &[FileAssociation]) -> String {
+    fn generate_nsis_uninstall_file_associations(
+        &self,
+        associations: &[FileAssociation],
+    ) -> String {
         let mut s = String::new();
         for assoc in associations {
             let ext = assoc.extension.trim_start_matches('.');
             s.push_str(&format!(
                 r#"
     DeleteRegKey HKLM "Software\Classes\.{ext}"
-    DeleteRegKey HKLM "Software\Classes\{{name}}{ext}File"
+    DeleteRegKey HKLM "Software\Classes\MKSDesktop{ext}File"
 "#,
                 ext = ext,
-                name = "MKSDesktop",
             ));
         }
         s
@@ -377,6 +393,194 @@ FunctionEnd
             ));
         }
         s
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // INSTALACIÓN DE HERRAMIENTAS DEL SISTEMA
+    // ─────────────────────────────────────────────────────────────────────────
+
+    /// Instala una herramienta del sistema usando el comando nativo de la distro.
+    pub async fn install_tool(&self, tool_name: &str) -> Result<InstallProgress> {
+        self.emit_progress(
+            "installing",
+            0.1,
+            &format!("Instalando {tool_name}..."),
+        )
+        .await;
+
+        let command = Self::install_command_for(tool_name)
+            .ok_or_else(|| anyhow::anyhow!("No se conoce el método de instalación para {tool_name}"))?;
+
+        let output = Command::new("bash")
+            .arg("-lc")
+            .arg(&command)
+            .output()
+            .context("No se pudo ejecutar el comando de instalación")?;
+
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+
+        if !output.status.success() {
+            self.emit_progress("error", 1.0, &stderr).await;
+            return Err(anyhow::anyhow!(
+                "Falló la instalación de {tool_name}: {stderr}"
+            ));
+        }
+
+        self.emit_progress("complete", 1.0, &format!("{tool_name} instalado")).await;
+
+        Ok(InstallProgress {
+            stage: "complete".to_string(),
+            progress: 1.0,
+            message: format!("{tool_name} instalado correctamente\n{stdout}"),
+            started_at: Local::now(),
+            estimated_remaining: None,
+        })
+    }
+
+    /// Devuelve el comando de instalación adecuado para la distro actual.
+    fn install_command_for(tool_name: &str) -> Option<String> {
+        let os = Self::detect_os();
+
+        let command: String = match (os.as_str(), tool_name) {
+            ("ubuntu" | "debian" | "linuxmint" | "pop" | "elementary" | "zorin", "git") => {
+                "sudo apt-get update && sudo apt-get install -y git".to_string()
+            }
+            ("ubuntu" | "debian" | "linuxmint" | "pop" | "elementary" | "zorin", "curl") => {
+                "sudo apt-get update && sudo apt-get install -y curl".to_string()
+            }
+            ("ubuntu" | "debian" | "linuxmint" | "pop" | "elementary" | "zorin", "wget") => {
+                "sudo apt-get update && sudo apt-get install -y wget".to_string()
+            }
+            ("ubuntu" | "debian" | "linuxmint" | "pop" | "elementary" | "zorin", "jq") => {
+                "sudo apt-get update && sudo apt-get install -y jq".to_string()
+            }
+            ("ubuntu" | "debian" | "linuxmint" | "pop" | "elementary" | "zorin", "fzf") => {
+                "sudo apt-get update && sudo apt-get install -y fzf".to_string()
+            }
+            ("ubuntu" | "debian" | "linuxmint" | "pop" | "elementary" | "zorin", "ripgrep") => {
+                "sudo apt-get update && sudo apt-get install -y ripgrep".to_string()
+            }
+            ("ubuntu" | "debian" | "linuxmint" | "pop" | "elementary" | "zorin", "bat") => {
+                "sudo apt-get update && sudo apt-get install -y bat".to_string()
+            }
+            ("ubuntu" | "debian" | "linuxmint" | "pop" | "elementary" | "zorin", "htop") => {
+                "sudo apt-get update && sudo apt-get install -y htop".to_string()
+            }
+            ("ubuntu" | "debian" | "linuxmint" | "pop" | "elementary" | "zorin", "build-essential") => {
+                "sudo apt-get update && sudo apt-get install -y build-essential".to_string()
+            }
+            ("fedora" | "rhel" | "centos" | "rocky" | "almalinux", "git") => {
+                "sudo dnf install -y git".to_string()
+            }
+            ("fedora" | "rhel" | "centos" | "rocky" | "almalinux", "curl") => {
+                "sudo dnf install -y curl".to_string()
+            }
+            ("fedora" | "rhel" | "centos" | "rocky" | "almalinux", "wget") => {
+                "sudo dnf install -y wget".to_string()
+            }
+            ("fedora" | "rhel" | "centos" | "rocky" | "almalinux", "jq") => {
+                "sudo dnf install -y jq".to_string()
+            }
+            ("fedora" | "rhel" | "centos" | "rocky" | "almalinux", "fzf") => {
+                "sudo dnf install -y fzf".to_string()
+            }
+            ("fedora" | "rhel" | "centos" | "rocky" | "almalinux", "ripgrep") => {
+                "sudo dnf install -y ripgrep".to_string()
+            }
+            ("fedora" | "rhel" | "centos" | "rocky" | "almalinux", "bat") => {
+                "sudo dnf install -y bat".to_string()
+            }
+            ("fedora" | "rhel" | "centos" | "rocky" | "almalinux", "htop") => {
+                "sudo dnf install -y htop".to_string()
+            }
+            ("arch" | "manjaro" | "endeavouros" | "garuda", "git") => {
+                "sudo pacman -S --noconfirm git".to_string()
+            }
+            ("arch" | "manjaro" | "endeavouros" | "garuda", "curl") => {
+                "sudo pacman -S --noconfirm curl".to_string()
+            }
+            ("arch" | "manjaro" | "endeavouros" | "garuda", "wget") => {
+                "sudo pacman -S --noconfirm wget".to_string()
+            }
+            ("arch" | "manjaro" | "endeavouros" | "garuda", "jq") => {
+                "sudo pacman -S --noconfirm jq".to_string()
+            }
+            ("arch" | "manjaro" | "endeavouros" | "garuda", "fzf") => {
+                "sudo pacman -S --noconfirm fzf".to_string()
+            }
+            ("arch" | "manjaro" | "endeavouros" | "garuda", "ripgrep") => {
+                "sudo pacman -S --noconfirm ripgrep".to_string()
+            }
+            ("arch" | "manjaro" | "endeavouros" | "garuda", "bat") => {
+                "sudo pacman -S --noconfirm bat".to_string()
+            }
+            ("arch" | "manjaro" | "endeavouros" | "garuda", "htop") => {
+                "sudo pacman -S --noconfirm htop".to_string()
+            }
+            ("windows", "git") => "winget install --id Git.Git -e".to_string(),
+            ("windows", "curl") => "winget install --id cURL.cURL -e".to_string(),
+            ("windows", "wget") => "winget install --id GnuWin32.Wget -e".to_string(),
+            ("windows", "jq") => "winget install --id jqlang.jq -e".to_string(),
+            ("windows", "fzf") => "winget install --id junegunn.fzf -e".to_string(),
+            ("windows", "ripgrep") => "winget install --id BurntSushi.ripgrep -e".to_string(),
+            ("windows", "bat") => "winget install --id sharkdp.bat -e".to_string(),
+            ("windows", "htop") => {
+                "winget install --id gerardog.gsudo -e && winget install --id kmajo.htop -e"
+                    .to_string()
+            }
+            ("macos", "git") => "brew install git".to_string(),
+            ("macos", "curl") => "brew install curl".to_string(),
+            ("macos", "wget") => "brew install wget".to_string(),
+            ("macos", "jq") => "brew install jq".to_string(),
+            ("macos", "fzf") => "brew install fzf".to_string(),
+            ("macos", "ripgrep") => "brew install ripgrep".to_string(),
+            ("macos", "bat") => "brew install bat".to_string(),
+            ("macos", "htop") => "brew install htop".to_string(),
+            _ => return None,
+        };
+
+        Some(command.to_string())
+    }
+    fn detect_os() -> String {
+        #[cfg(target_os = "windows")]
+        {
+            return "windows".to_string();
+        }
+        #[cfg(target_os = "macos")]
+        {
+            return "macos".to_string();
+        }
+        #[cfg(target_os = "linux")]
+        {
+            if let Ok(content) = std::fs::read_to_string("/etc/os-release") {
+                if content.contains("ubuntu")
+                    || content.contains("debian")
+                    || content.contains("mint")
+                    || content.contains("pop")
+                    || content.contains("elementary")
+                    || content.contains("zorin")
+                {
+                    return "ubuntu".to_string();
+                }
+                if content.contains("fedora")
+                    || content.contains("rhel")
+                    || content.contains("centos")
+                    || content.contains("rocky")
+                    || content.contains("alma")
+                {
+                    return "fedora".to_string();
+                }
+                if content.contains("arch")
+                    || content.contains("manjaro")
+                    || content.contains("endeavour")
+                    || content.contains("garuda")
+                {
+                    return "arch".to_string();
+                }
+            }
+            "linux".to_string()
+        }
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -414,23 +618,32 @@ FunctionEnd
         // Copy executable
         let exe_name = Path::new(&target.executable).file_name().unwrap();
         fs::copy(&target.executable, appdir.join("usr/bin").join(exe_name)).await?;
-        
+
         // Make executable
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
-            let mut perms = fs::metadata(appdir.join("usr/bin").join(exe_name)).await?.permissions();
+            let mut perms =
+                fs::metadata(appdir.join("usr/bin").join(exe_name)).await?.permissions();
             perms.set_mode(0o755);
             fs::set_permissions(appdir.join("usr/bin").join(exe_name), perms).await?;
         }
 
         // Copy resources
+        let app_name = target.name.clone();
         for resource in &target.resources {
             let res_path = Path::new(resource);
             if res_path.is_dir() {
-                self.copy_dir_recursive(res_path, &appdir.join("usr/share").join(target.name)).await?;
+                self.copy_dir_recursive(res_path, &appdir.join("usr/share").join(&app_name))?;
             } else {
-                fs::copy(res_path, appdir.join("usr/share").join(target.name).join(res_path.file_name().unwrap())).await?;
+                fs::copy(
+                    res_path,
+                    appdir
+                        .join("usr/share")
+                        .join(&app_name)
+                        .join(res_path.file_name().unwrap()),
+                )
+                .await?;
             }
         }
 
@@ -446,11 +659,15 @@ Terminal=false
 Categories=Utility;Development;
 StartupNotify=true
 "#,
-            name = target.name,
-            description = target.description,
+            name = target.name.clone(),
+            description = target.description.clone(),
             exe_name = exe_name.to_string_lossy(),
         );
-        fs::write(appdir.join("usr/share/applications").join(format!("{}.desktop", target.name)), desktop_entry).await?;
+        fs::write(
+            appdir.join("usr/share/applications").join(format!("{}.desktop", target.name)),
+            desktop_entry,
+        )
+        .await?;
 
         // AppData (metainfo)
         let appdata = format!(
@@ -471,18 +688,28 @@ StartupNotify=true
 </component>
 "#,
             id = target.name.to_lowercase(),
-            name = target.name,
-            description = target.description,
-            homepage = target.homepage,
+            name = target.name.clone(),
+            description = target.description.clone(),
+            homepage = target.homepage.clone(),
             exe_name = exe_name.to_string_lossy(),
-            version = target.version,
+            version = target.version.clone(),
             date = Local::now().format("%Y-%m-%d"),
         );
-        fs::write(appdir.join("usr/share/metainfo").join(format!("{}.metainfo.xml", target.name)), appdata).await?;
+        fs::write(
+            appdir.join("usr/share/metainfo").join(format!("{}.metainfo.xml", target.name)),
+            appdata,
+        )
+        .await?;
 
         // Icon
         if let Some(icon) = &target.icon {
-            fs::copy(icon, appdir.join("usr/share/icons/hicolor/256x256/apps").join(format!("{}.png", target.name))).await?;
+            fs::copy(
+                icon,
+                appdir
+                    .join("usr/share/icons/hicolor/256x256/apps")
+                    .join(format!("{}.png", target.name)),
+            )
+            .await?;
             fs::copy(icon, appdir.join(format!("{}.png", target.name))).await?;
         }
 
@@ -505,13 +732,12 @@ exec ./usr/bin/{exe_name} "$@"
 
         // Build with appimagetool
         self.emit_progress("building", 0.5, "Construyendo AppImage...").await;
-        let output_file = output_path.join(format!("{}-{}-x86_64.AppImage", target.name, target.version));
-        
-        let output = Command::new("appimagetool")
-            .arg(&appdir)
-            .arg(&output_file)
-            .output()
-            .context("appimagetool no encontrado. Instala: https://github.com/AppImage/appimagetool")?;
+        let output_file =
+            output_path.join(format!("{}-{}-x86_64.AppImage", target.name, target.version));
+
+        let output = Command::new("appimagetool").arg(&appdir).arg(&output_file).output().context(
+            "appimagetool no encontrado. Instala: https://github.com/AppImage/appimagetool",
+        )?;
 
         if !output.status.success() {
             let stderr = String::from_utf8_lossy(&output.stderr);
@@ -526,13 +752,14 @@ exec ./usr/bin/{exe_name} "$@"
     }
 
     async fn create_deb(&self, target: &InstallTarget, output_path: &Path) -> Result<String> {
+        let app_name = target.name.clone();
         let pkg_dir = output_path.join(format!("{}-{}", target.name, target.version));
         let debian_dir = pkg_dir.join("DEBIAN");
         let bin_dir = pkg_dir.join("usr/bin");
-        let share_dir = pkg_dir.join("usr/share").join(target.name);
+        let share_dir = pkg_dir.join("usr/share").join(&app_name);
         let applications_dir = pkg_dir.join("usr/share/applications");
         let icons_dir = pkg_dir.join("usr/share/icons/hicolor/256x256/apps");
-        
+
         fs::create_dir_all(&debian_dir).await?;
         fs::create_dir_all(&bin_dir).await?;
         fs::create_dir_all(&share_dir).await?;
@@ -547,7 +774,7 @@ exec ./usr/bin/{exe_name} "$@"
         for resource in &target.resources {
             let res_path = Path::new(resource);
             if res_path.is_dir() {
-                self.copy_dir_recursive(res_path, &share_dir).await?;
+                self.copy_dir_recursive(res_path, &share_dir)?;
             } else {
                 fs::copy(res_path, share_dir.join(res_path.file_name().unwrap())).await?;
             }
@@ -572,12 +799,12 @@ Description: {description}
 Homepage: {homepage}
 License: {license}
 "#,
-            name = target.name,
-            version = target.version,
+            name = target.name.clone(),
+            version = target.version.clone(),
             depends = depends,
-            author = target.author,
-            description = target.description,
-            homepage = target.homepage,
+            author = target.author.clone(),
+            description = target.description.clone(),
+            homepage = target.homepage.clone(),
             license = target.license,
         );
         fs::write(debian_dir.join("control"), control).await?;
@@ -647,8 +874,8 @@ Terminal=false
 Categories=Utility;Development;
 StartupNotify=true
 "#,
-            name = target.name,
-            description = target.description,
+            name = target.name.clone(),
+            description = target.description.clone(),
             exe_name = exe_name.to_string_lossy(),
         );
         fs::write(applications_dir.join(format!("{}.desktop", target.name)), desktop_entry).await?;
@@ -661,7 +888,7 @@ StartupNotify=true
         // Build .deb
         self.emit_progress("building", 0.6, "Construyendo paquete .deb...").await;
         let output_file = output_path.join(format!("{}_{}_amd64.deb", target.name, target.version));
-        
+
         let output = Command::new("dpkg-deb")
             .args(["--build", pkg_dir.to_str().unwrap(), output_file.to_str().unwrap()])
             .output()
@@ -734,18 +961,20 @@ gtk-update-icon-cache -f /usr/share/icons/hicolor &>/dev/null || :
 * {date} {author} - {version}-1
 - Initial package
 "#,
-            name = target.name,
-            version = target.version,
-            description = target.description,
+            name = target.name.clone(),
+            version = target.version.clone(),
+            description = target.description.clone(),
             license = target.license,
-            homepage = target.homepage,
+            homepage = target.homepage.clone(),
             exe_name = Path::new(&target.executable).file_name().unwrap().to_string_lossy(),
-            author = target.author,
+            author = target.author.clone(),
             date = Local::now().format("%a %b %d %Y"),
         );
 
         // Would need rpmbuild setup - skipping full implementation for brevity
-        Err(anyhow::anyhow!("RPM building requires full rpmbuild environment. Use AppImage or DEB instead."))
+        Err(anyhow::anyhow!(
+            "RPM building requires full rpmbuild environment. Use AppImage or DEB instead."
+        ))
     }
 
     async fn create_snap(&self, target: &InstallTarget, output_path: &Path) -> Result<String> {
@@ -756,7 +985,7 @@ version: '{version}'
 summary: {description}
 description: |
   {description}
-  
+
   More info: {homepage}
 grade: stable
 confinement: classic
@@ -781,15 +1010,39 @@ parts:
       - usr/share/icons/hicolor/256x256/apps/{name}.png
 
 "#,
-            name = target.name,
-            version = target.version,
-            description = target.description,
-            homepage = target.homepage,
+            name = target.name.clone(),
+            version = target.version.clone(),
+            description = target.description.clone(),
+            homepage = target.homepage.clone(),
             exe_name = Path::new(&target.executable).file_name().unwrap().to_string_lossy(),
         );
 
-        // Would need snapcraft - skipping full implementation
-        Err(anyhow::anyhow!("Snap building requires snapcraft. Use AppImage instead."))
+        let yaml_path = output_path.join("snapcraft.yaml");
+        fs::write(&yaml_path, snapcraft_yaml).await?;
+
+        // Construcción real con snapcraft (requiere estar instalado en el host).
+        self.emit_progress("building", 0.5, "Construyendo paquete Snap...").await;
+
+        let output = Command::new("snapcraft")
+            .arg("--destructive-mode")
+            .current_dir(output_path)
+            .output()
+            .context("snapcraft no encontrado. Instala Snapcraft para generar .snap")?;
+
+        if !output.status.success() {
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            return Err(anyhow::anyhow!("Snap build failed: {stderr}"));
+        }
+
+        let snap_file = std::fs::read_dir(output_path)
+            .context("Failed to list output directory")?
+            .filter_map(|e| e.ok())
+            .map(|e| e.path())
+            .find(|p| p.extension().map(|e| e == "snap").unwrap_or(false))
+            .ok_or_else(|| anyhow::anyhow!("No se encontró el archivo .snap generado"))?;
+
+        self.emit_progress("complete", 1.0, "Paquete Snap creado").await;
+        Ok(snap_file.to_string_lossy().to_string())
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -802,7 +1055,7 @@ parts:
         output_dir: &str,
     ) -> Result<String> {
         self.emit_progress("preparing", 0.1, "Preparando instalador macOS...").await;
-        
+
         let output_path = PathBuf::from(output_dir);
         fs::create_dir_all(&output_path).await?;
 
@@ -811,7 +1064,7 @@ parts:
         let contents = app_bundle.join("Contents");
         let macos_dir = contents.join("MacOS");
         let resources_dir = contents.join("Resources");
-        
+
         fs::create_dir_all(&macos_dir).await?;
         fs::create_dir_all(&resources_dir).await?;
 
@@ -823,7 +1076,7 @@ parts:
         for resource in &target.resources {
             let res_path = Path::new(resource);
             if res_path.is_dir() {
-                self.copy_dir_recursive(res_path, &resources_dir).await?;
+                self.copy_dir_recursive(res_path, &resources_dir)?;
             } else {
                 fs::copy(res_path, resources_dir.join(res_path.file_name().unwrap())).await?;
             }
@@ -864,9 +1117,9 @@ parts:
 </dict>
 </plist>
 "#,
-            name = target.name,
+            name = target.name.clone(),
             name_lower = target.name.to_lowercase(),
-            version = target.version,
+            version = target.version.clone(),
             exe_name = exe_name.to_string_lossy(),
         );
         fs::write(contents.join("Info.plist"), info_plist).await?;
@@ -888,15 +1141,21 @@ parts:
         // Create DMG
         self.emit_progress("building", 0.5, "Creando DMG...").await;
         let dmg_path = output_path.join(format!("{}-{}.dmg", target.name, target.version));
-        
+
+        let volname = target.name.clone();
+        let dmg_path_str = dmg_path.to_string_lossy().to_string();
+
         let output = Command::new("hdiutil")
             .args([
                 "create",
-                "-volname", &target.name,
-                "-srcfolder", app_bundle.to_str().unwrap(),
+                "-volname",
+                &volname,
+                "-srcfolder",
+                app_bundle.to_str().unwrap(),
                 "-ov",
-                "-format", "UDZO",
-                dmg_path.to_str().unwrap()
+                "-format",
+                "UDZO",
+                &dmg_path_str,
             ])
             .output()
             .context("hdiutil no disponible (solo macOS)")?;
@@ -924,28 +1183,32 @@ parts:
         install_script: &str,
     ) -> Result<()> {
         self.emit_progress("deploying", 0.2, "Conectando a VPS...").await;
-        
+
         // This would use the SSH manager to execute commands on the VPS
         // For now, just simulate
         self.emit_progress("deploying", 0.5, "Ejecutando script de instalación remoto...").await;
         self.emit_progress("deploying", 0.8, "Verificando instalación...").await;
         self.emit_progress("complete", 1.0, "Despliegue completado en VPS").await;
-        
+
         Ok(())
     }
 
-    async fn copy_dir_recursive(&self, from: &Path, to: &Path) -> Result<()> {
-        fs::create_dir_all(to).await?;
-        let mut entries = fs::read_dir(from).await?;
-        while let Some(entry) = entries.next_entry().await? {
+    fn copy_dir_recursive(&self, from: &Path, to: &Path) -> Result<()> {
+        std::fs::create_dir_all(to)?;
+        let mut entries = std::fs::read_dir(from)?;
+        while let Some(entry) = entries.next() {
+            let entry = entry?;
             let src = entry.path();
             let dst = to.join(entry.file_name());
             if src.is_dir() {
-                self.copy_dir_recursive(&src, &dst).await?;
+                self.copy_dir_recursive(&src, &dst)?;
             } else {
-                fs::copy(&src, &dst).await?;
+                std::fs::copy(&src, &dst)?;
             }
         }
         Ok(())
     }
 }
+
+
+

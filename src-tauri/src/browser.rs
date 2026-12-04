@@ -7,8 +7,8 @@ use std::time::SystemTime;
 use anyhow::{Context, Result};
 use chrono::{DateTime, Local};
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Manager, WebviewWindowBuilder, WebviewUrl};
 use tauri::async_runtime::{self, Mutex as AsyncMutex};
+use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
 use uuid::Uuid;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -80,7 +80,7 @@ impl BrowserManager {
         };
 
         let window_label = format!("browser-tab-{}", window_id);
-        
+
         // Create a new WebviewWindow for the tab
         if let Some(handle) = &self.app_handle {
             let webview = WebviewWindowBuilder::new(
@@ -142,13 +142,13 @@ impl BrowserManager {
             tab.url = url.to_string();
             tab.is_loading = true;
             tab.last_accessed = Local::now();
-            
+
             if let Some(handle) = &self.app_handle {
                 if let Some(webview) = handle.get_webview_window(&tab.window_label) {
                     let _ = webview.eval(&format!("window.location.href = '{}';", url));
                 }
             }
-            
+
             self.add_to_history(tab_id, url, &tab.title).await;
         }
         Ok(())
@@ -202,12 +202,24 @@ impl BrowserManager {
     ) {
         let mut tabs = self.tabs.lock().await;
         if let Some(tab) = tabs.get_mut(tab_id) {
-            if let Some(t) = title { tab.title = t; }
-            if let Some(u) = url { tab.url = u; }
-            if let Some(f) = favicon { tab.favicon = Some(f); }
-            if let Some(l) = is_loading { tab.is_loading = l; }
-            if let Some(b) = can_go_back { tab.can_go_back = b; }
-            if let Some(f) = can_go_forward { tab.can_go_forward = f; }
+            if let Some(t) = title {
+                tab.title = t;
+            }
+            if let Some(u) = url {
+                tab.url = u;
+            }
+            if let Some(f) = favicon {
+                tab.favicon = Some(f);
+            }
+            if let Some(l) = is_loading {
+                tab.is_loading = l;
+            }
+            if let Some(b) = can_go_back {
+                tab.can_go_back = b;
+            }
+            if let Some(f) = can_go_forward {
+                tab.can_go_forward = f;
+            }
             tab.last_accessed = Local::now();
         }
     }
@@ -225,7 +237,7 @@ impl BrowserManager {
         for tab in tabs.values_mut() {
             tab.is_active = tab.id == tab_id;
         }
-        
+
         // Focus the window
         if let Some(handle) = &self.app_handle {
             if let Some(tab) = tabs.get(tab_id) {
@@ -239,7 +251,7 @@ impl BrowserManager {
 
     async fn add_to_history(&self, tab_id: &str, url: &str, title: &str) {
         let mut history = self.history.lock().await;
-        
+
         // Check if already exists
         if let Some(entry) = history.iter_mut().find(|e| e.url == url) {
             entry.visit_count += 1;
@@ -258,18 +270,15 @@ impl BrowserManager {
         }
 
         // Keep only last 10000 entries
-        if history.len() > 10000 {
-            history.drain(0..history.len() - 10000);
+        let len = history.len();
+        if len > 10000 {
+            history.drain(0..len - 10000);
         }
     }
 
     pub async fn get_history(&self, limit: usize) -> Vec<BrowserHistoryEntry> {
         let history = self.history.lock().await;
-        history.iter()
-            .rev()
-            .take(limit)
-            .cloned()
-            .collect()
+        history.iter().rev().take(limit).cloned().collect()
     }
 
     pub async fn clear_history(&self) -> Result<()> {
@@ -280,9 +289,13 @@ impl BrowserManager {
     pub async fn search_history(&self, query: &str, limit: usize) -> Vec<BrowserHistoryEntry> {
         let history = self.history.lock().await;
         let query_lower = query.to_lowercase();
-        history.iter()
+        history
+            .iter()
             .rev()
-            .filter(|e| e.title.to_lowercase().contains(&query_lower) || e.url.to_lowercase().contains(&query_lower))
+            .filter(|e| {
+                e.title.to_lowercase().contains(&query_lower)
+                    || e.url.to_lowercase().contains(&query_lower)
+            })
             .take(limit)
             .cloned()
             .collect()
@@ -311,7 +324,11 @@ impl BrowserManager {
         Ok(())
     }
 
-    pub async fn create_bookmark_folder(&self, name: String, parent: Option<String>) -> Result<String> {
+    pub async fn create_bookmark_folder(
+        &self,
+        name: String,
+        parent: Option<String>,
+    ) -> Result<String> {
         let folder_id = Uuid::new_v4().to_string();
         // Implementation for folder hierarchy
         Ok(folder_id)
@@ -333,7 +350,7 @@ impl BrowserManager {
         html.push_str("<TITLE>Bookmarks</TITLE>\n");
         html.push_str("<H1>Bookmarks</H1>\n");
         html.push_str("<DL><p>\n");
-        
+
         for bookmark in bookmarks.iter() {
             html.push_str(&format!(
                 "<DT><A HREF=\"{}\" ADD_DATE=\"{}\">{}</A>\n",
@@ -342,7 +359,7 @@ impl BrowserManager {
                 bookmark.title
             ));
         }
-        
+
         html.push_str("</DL><p>\n");
         Ok(html)
     }

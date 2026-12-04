@@ -14,7 +14,7 @@ mod config_tests {
     fn default_config_has_expected_values() {
         let cfg = AppConfig::default();
         assert_eq!(cfg.theme, Theme::System);
-        assert_eq!(cfg.brightness, 100);
+        assert_eq!(cfg.desktop_brightness, 100);
         assert_eq!(cfg.corner_radius, 14);
         assert_eq!(cfg.dock_position, mks_ultimate_webos::config::DockPosition::Bottom);
         assert!(cfg.snap_enabled);
@@ -27,8 +27,8 @@ mod config_tests {
         let json = serde_json::to_string(&cfg).expect("serializar");
         let restored: AppConfig = serde_json::from_str(&json).expect("deserializar");
 
-        assert_eq!(restored.brightness, cfg.brightness);
-        assert_eq!(restored.accent.hex, cfg.accent.hex);
+        assert_eq!(restored.desktop_brightness, cfg.desktop_brightness);
+        assert_eq!(restored.accent_color.hex, cfg.accent_color.hex);
         assert_eq!(restored.theme, cfg.theme);
     }
 
@@ -40,7 +40,7 @@ mod config_tests {
         assert!(vars.contains("--accent:"));
         assert!(vars.contains("--accent-soft:"));
         assert!(vars.contains("--accent-glow:"));
-        assert!(vars.contains(&cfg.accent.hex));
+        assert!(vars.contains(&cfg.accent_color.hex));
     }
 
     #[test]
@@ -118,10 +118,7 @@ mod scanner_tests {
 
     #[test]
     fn tool_category_has_stable_representation() {
-        assert_eq!(
-            serde_json::to_string(&ToolCategory::BuildTool).unwrap(),
-            "\"build_tool\""
-        );
+        assert_eq!(serde_json::to_string(&ToolCategory::BuildTool).unwrap(), "\"build_tool\"");
         assert_eq!(
             serde_json::to_string(&ToolCategory::PackageManager).unwrap(),
             "\"package_manager\""
@@ -143,11 +140,7 @@ mod filesystem_tests {
     #[test]
     fn windows_drives_are_letter_prefixed() {
         for drive in list_drives() {
-            assert!(
-                drive.len() >= 2 && drive.as_bytes()[1] == b':',
-                "drive inválido: {}",
-                drive
-            );
+            assert!(drive.len() >= 2 && drive.as_bytes()[1] == b':', "drive inválido: {}", drive);
         }
     }
 }

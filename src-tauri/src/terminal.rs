@@ -10,7 +10,7 @@ use anyhow::{Context, Result};
 use portable_pty::{native_pty_system, Child, CommandBuilder, PtySize};
 use serde::{Deserialize, Serialize};
 use tauri::async_runtime::{self, Mutex as AsyncMutex};
-use tauri::{AppHandle, Manager, Window};
+use tauri::{AppHandle, Emitter, Manager, Window};
 use tokio::sync::mpsc;
 use uuid::Uuid;
 
@@ -49,7 +49,8 @@ struct ActiveSession {
     child: Box<dyn Child + Send + Sync>,
 }
 
-pub trait PtyWriter: Send + Sync {
+/// El writer del PTY no es `Sync`, por lo que el trait solo exige `Send`.
+pub trait PtyWriter: Send {
     fn write(&mut self, data: &[u8]) -> Result<()>;
     fn resize(&mut self, size: PtySize) -> Result<()>;
 }
@@ -114,12 +115,7 @@ impl TerminalManager {
         let rows = rows.unwrap_or(30);
 
         let pty_system = native_pty_system();
-        let size = PtySize {
-            rows,
-            cols,
-            pixel_width: 0,
-            pixel_height: 0,
-        };
+        let size = PtySize { rows, cols, pixel_width: 0, pixel_height: 0 };
 
         let mut cmd = CommandBuilder::new(&shell);
         cmd.cwd(&cwd);
@@ -133,20 +129,28 @@ impl TerminalManager {
         // Guardamos el master para poder redimensionar la terminal más adelante.
         let master: Arc<Mutex<Option<Box<dyn portable_pty::MasterPty + Send>>>> =
             Arc::new(Mutex::new(Some(pair.master)));
-        let writer = master
-            .lock()
-            .map_err(|_| anyhow::anyhow!("PTY master poisoned"))?
-            .as_ref()
-            .map(|m| m.take_writer())
-            .flatten()
-            .context("Failed to get PTY writer")?;
-        let reader = master
-            .lock()
-            .map_err(|_| anyhow::anyhow!("PTY master poisoned"))?
-            .as_ref()
-            .map(|m| m.try_clone_reader())
-            .flatten()
-            .context("Failed to clone PTY reader")?;
+
+        let writer = {
+            let m = master
+                .lock()
+                .map_err(|_| anyhow::anyhow!("PTY master poisoned"))?;
+            m.as_ref()
+                .map(|m| m.take_writer())
+                .transpose()
+                .context("Failed to get PTY writer")?
+                .context("Failed to get PTY writer")?
+        };
+
+        let reader = {
+            let m = master
+                .lock()
+                .map_err(|_| anyhow::anyhow!("PTY master poisoned"))?;
+            m.as_ref()
+                .map(|m| m.try_clone_reader())
+                .transpose()
+                .context("Failed to clone PTY reader")?
+                .context("Failed to clone PTY reader")?
+        };
 
         let session = TerminalSession {
             id: session_id.clone(),
@@ -195,11 +199,14 @@ impl TerminalManager {
 
         async_runtime::spawn(async move {
             while let Some(data) = out_rx.recv().await {
-                let _ = window_clone.emit("terminal-output", TerminalMessage {
-                    session_id: session_id_clone.clone(),
-                    message_type: TerminalMessageType::Output,
-                    data,
-                });
+                let _ = window_clone.emit(
+                    "terminal-output",
+                    TerminalMessage {
+                        session_id: session_id_clone.clone(),
+                        message_type: TerminalMessageType::Output,
+                        data,
+                    },
+                );
             }
 
             // Cleanup
@@ -208,10 +215,7 @@ impl TerminalManager {
         });
 
         // El handle del thread se guarda para poder cerrarlo al terminar.
-        self.reader_threads
-            .lock()
-            .await
-            .insert(session_id.clone(), reader_thread);
+        self.reader_threads.lock().await.insert(session_id.clone(), reader_thread);
 
         // Notify frontend
         window.emit("terminal-created", &session).ok();
@@ -230,12 +234,7 @@ impl TerminalManager {
     pub async fn resize_session(&self, session_id: &str, cols: u16, rows: u16) -> Result<()> {
         let mut sessions = self.sessions.lock().await;
         if let Some(session) = sessions.get_mut(session_id) {
-            session.writer.resize(PtySize {
-                rows,
-                cols,
-                pixel_width: 0,
-                pixel_height: 0,
-            })?;
+            session.writer.resize(PtySize { rows, cols, pixel_width: 0, pixel_height: 0 })?;
             session.session.cols = cols;
             session.session.rows = rows;
         }

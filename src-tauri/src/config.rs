@@ -7,8 +7,8 @@ use std::sync::Arc;
 use anyhow::Result;
 use chrono::{DateTime, Local};
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Manager};
 use tauri::async_runtime::{self, Mutex as AsyncMutex};
+use tauri::{AppHandle, Manager};
 use tauri_plugin_store::StoreExt;
 use uuid::Uuid;
 
@@ -21,7 +21,7 @@ pub struct AppConfig {
     pub start_minimized: bool,
     pub check_updates: bool,
     pub update_channel: UpdateChannel,
-    
+
     // Appearance
     pub accent_color: AccentColor,
     pub night_light: NightLightConfig,
@@ -30,39 +30,39 @@ pub struct AppConfig {
     pub transparency_enabled: bool,
     pub blur_enabled: bool,
     pub corner_radius: u8,
-    
+
     // Dock
     pub dock_position: DockPosition,
     pub dock_size: u32,
     pub dock_autohide: bool,
     pub dock_magnification: bool,
     pub dock_magnification_size: u32,
-    
+
     // Window Management
     pub snap_enabled: bool,
     pub snap_layouts_enabled: bool,
     pub auto_maximize: bool,
     pub double_click_titlebar: TitlebarAction,
-    
+
     // Terminal
     pub terminal: TerminalConfig,
-    
+
     // SSH
     pub ssh_hosts: Vec<SshHostConfig>,
-    
+
     // Browser
     pub browser: BrowserConfig,
-    
+
     // File System
     pub file_manager: FileManagerConfig,
-    
+
     // System Monitor
     pub sysmon: SysMonConfig,
-    
+
     // Privacy
     pub telemetry_enabled: bool,
     pub crash_reporting: bool,
-    
+
     // Advanced
     pub custom_css: Option<String>,
     pub developer_mode: bool,
@@ -98,7 +98,7 @@ pub struct NightLightConfig {
     pub enabled: bool,
     pub schedule: NightLightSchedule,
     pub temperature: u32, // Kelvin
-    pub intensity: f32, // 0.0 - 1.0
+    pub intensity: f32,   // 0.0 - 1.0
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -296,7 +296,7 @@ impl Default for AppConfig {
             start_minimized: false,
             check_updates: true,
             update_channel: UpdateChannel::Stable,
-            
+
             accent_color: AccentColor {
                 id: "zorin-blue".to_string(),
                 name: "Azul Zorin".to_string(),
@@ -314,31 +314,31 @@ impl Default for AppConfig {
             transparency_enabled: true,
             blur_enabled: true,
             corner_radius: 14,
-            
+
             dock_position: DockPosition::Bottom,
             dock_size: 48,
             dock_autohide: false,
             dock_magnification: true,
             dock_magnification_size: 64,
-            
+
             snap_enabled: true,
             snap_layouts_enabled: true,
             auto_maximize: false,
             double_click_titlebar: TitlebarAction::Maximize,
-            
+
             terminal: TerminalConfig::default(),
-            
+
             ssh_hosts: Vec::new(),
-            
+
             browser: BrowserConfig::default(),
-            
+
             file_manager: FileManagerConfig::default(),
-            
+
             sysmon: SysMonConfig::default(),
-            
+
             telemetry_enabled: false,
             crash_reporting: false,
-            
+
             custom_css: None,
             developer_mode: false,
             experimental_features: false,
@@ -410,7 +410,10 @@ impl BrowserConfig {
     fn default_download_dir() -> String {
         #[cfg(target_os = "windows")]
         {
-            format!("{}\\Downloads", std::env::var("USERPROFILE").unwrap_or_else(|_| "C:\\".to_string()))
+            format!(
+                "{}\\Downloads",
+                std::env::var("USERPROFILE").unwrap_or_else(|_| "C:\\".to_string())
+            )
         }
         #[cfg(not(target_os = "windows"))]
         {
@@ -516,14 +519,54 @@ impl AppConfig {
 
 pub fn get_accent_presets() -> Vec<AccentColor> {
     vec![
-        AccentColor { id: "zorin-blue".to_string(), name: "Azul Zorin".to_string(), hex: "#0078d4".to_string(), glow: "rgba(56, 189, 248, 0.55)".to_string() },
-        AccentColor { id: "zorin-teal".to_string(), name: "Teal Zorin".to_string(), hex: "#0d9488".to_string(), glow: "rgba(45, 212, 191, 0.55)".to_string() },
-        AccentColor { id: "fluent-violet".to_string(), name: "Violeta Fluent".to_string(), hex: "#7c3aed".to_string(), glow: "rgba(196, 181, 253, 0.55)".to_string() },
-        AccentColor { id: "amber-warm".to_string(), name: "Ámbar".to_string(), hex: "#d97706".to_string(), glow: "rgba(251, 191, 36, 0.55)".to_string() },
-        AccentColor { id: "emerald".to_string(), name: "Esmeralda".to_string(), hex: "#10b981".to_string(), glow: "rgba(16, 185, 129, 0.55)".to_string() },
-        AccentColor { id: "rose".to_string(), name: "Rosa".to_string(), hex: "#e11d48".to_string(), glow: "rgba(225, 29, 72, 0.55)".to_string() },
-        AccentColor { id: "indigo".to_string(), name: "Índigo".to_string(), hex: "#4f46e5".to_string(), glow: "rgba(79, 70, 229, 0.55)".to_string() },
-        AccentColor { id: "orange".to_string(), name: "Naranja".to_string(), hex: "#ea580c".to_string(), glow: "rgba(234, 88, 12, 0.55)".to_string() },
+        AccentColor {
+            id: "zorin-blue".to_string(),
+            name: "Azul Zorin".to_string(),
+            hex: "#0078d4".to_string(),
+            glow: "rgba(56, 189, 248, 0.55)".to_string(),
+        },
+        AccentColor {
+            id: "zorin-teal".to_string(),
+            name: "Teal Zorin".to_string(),
+            hex: "#0d9488".to_string(),
+            glow: "rgba(45, 212, 191, 0.55)".to_string(),
+        },
+        AccentColor {
+            id: "fluent-violet".to_string(),
+            name: "Violeta Fluent".to_string(),
+            hex: "#7c3aed".to_string(),
+            glow: "rgba(196, 181, 253, 0.55)".to_string(),
+        },
+        AccentColor {
+            id: "amber-warm".to_string(),
+            name: "Ámbar".to_string(),
+            hex: "#d97706".to_string(),
+            glow: "rgba(251, 191, 36, 0.55)".to_string(),
+        },
+        AccentColor {
+            id: "emerald".to_string(),
+            name: "Esmeralda".to_string(),
+            hex: "#10b981".to_string(),
+            glow: "rgba(16, 185, 129, 0.55)".to_string(),
+        },
+        AccentColor {
+            id: "rose".to_string(),
+            name: "Rosa".to_string(),
+            hex: "#e11d48".to_string(),
+            glow: "rgba(225, 29, 72, 0.55)".to_string(),
+        },
+        AccentColor {
+            id: "indigo".to_string(),
+            name: "Índigo".to_string(),
+            hex: "#4f46e5".to_string(),
+            glow: "rgba(79, 70, 229, 0.55)".to_string(),
+        },
+        AccentColor {
+            id: "orange".to_string(),
+            name: "Naranja".to_string(),
+            hex: "#ea580c".to_string(),
+            glow: "rgba(234, 88, 12, 0.55)".to_string(),
+        },
     ]
 }
 

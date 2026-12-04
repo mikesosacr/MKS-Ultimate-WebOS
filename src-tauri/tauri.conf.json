@@ -6,9 +6,8 @@
   "build": {
     "beforeDevCommand": "npm run dev",
     "beforeBuildCommand": "npm run build",
-    "devPath": "http://localhost:1420",
-    "distDir": "../dist",
-    "withGlobalTauri": true
+    "devUrl": "http://localhost:1420",
+    "frontendDist": "../dist"
   },
   "app": {
     "windows": [
@@ -101,19 +100,11 @@
       }
     ],
     "trayIcon": {
+      "id": "main",
       "iconPath": "icons/32x32.png",
       "iconAsTemplate": true,
-      "menu": {
-        "items": [
-          { "id": "show", "text": "Mostrar MKS Desktop", "action": "show" },
-          { "id": "terminal", "text": "Nueva Terminal", "action": "new-terminal" },
-          { "id": "browser", "text": "Navegador", "action": "new-browser" },
-          { "type": "separator" },
-          { "id": "settings", "text": "Ajustes", "action": "settings" },
-          { "type": "separator" },
-          { "id": "quit", "text": "Salir", "action": "quit" }
-        ]
-      }
+      "tooltip": "MKS Ultimate WebOS",
+      "menuOnLeftClick": false
     },
     "security": {
       "csp": "default-src 'self' data: blob: filesystem: ws: wss: http: https:; script-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' ws: wss: http: https:; media-src 'self' data: blob:; frame-src 'self' https:; worker-src 'self' blob:;"
@@ -122,42 +113,191 @@
   "plugins": {
     "shell": {
       "allowlist": [
-        { "name": "cmd", "args": ["/c", "*"] },
-        { "name": "powershell", "args": ["-Command", "*"] },
-        { "name": "pwsh", "args": ["-Command", "*"] },
-        { "name": "bash", "args": ["-c", "*"] },
-        { "name": "sh", "args": ["-c", "*"] },
-        { "name": "wsl", "args": ["*"] },
-        { "name": "ssh", "args": ["*"] },
-        { "name": "scp", "args": ["*"] },
-        { "name": "rsync", "args": ["*"] },
-        { "name": "git", "args": ["*"] },
-        { "name": "docker", "args": ["*"] },
-        { "name": "kubectl", "args": ["*"] },
-        { "name": "helm", "args": ["*"] },
-        { "name": "code", "args": ["*"] },
-        { "name": "npm", "args": ["*"] },
-        { "name": "cargo", "args": ["*"] },
-        { "name": "python", "args": ["*"] },
-        { "name": "python3", "args": ["*"] },
-        { "name": "node", "args": ["*"] },
-        { "name": "rustc", "args": ["*"] }
+        {
+          "name": "cmd",
+          "args": [
+            "/c",
+            "*"
+          ]
+        },
+        {
+          "name": "powershell",
+          "args": [
+            "-Command",
+            "*"
+          ]
+        },
+        {
+          "name": "pwsh",
+          "args": [
+            "-Command",
+            "*"
+          ]
+        },
+        {
+          "name": "bash",
+          "args": [
+            "-c",
+            "*"
+          ]
+        },
+        {
+          "name": "sh",
+          "args": [
+            "-c",
+            "*"
+          ]
+        },
+        {
+          "name": "wsl",
+          "args": [
+            "*"
+          ]
+        },
+        {
+          "name": "ssh",
+          "args": [
+            "*"
+          ]
+        },
+        {
+          "name": "scp",
+          "args": [
+            "*"
+          ]
+        },
+        {
+          "name": "rsync",
+          "args": [
+            "*"
+          ]
+        },
+        {
+          "name": "git",
+          "args": [
+            "*"
+          ]
+        },
+        {
+          "name": "docker",
+          "args": [
+            "*"
+          ]
+        },
+        {
+          "name": "kubectl",
+          "args": [
+            "*"
+          ]
+        },
+        {
+          "name": "helm",
+          "args": [
+            "*"
+          ]
+        },
+        {
+          "name": "code",
+          "args": [
+            "*"
+          ]
+        },
+        {
+          "name": "npm",
+          "args": [
+            "*"
+          ]
+        },
+        {
+          "name": "cargo",
+          "args": [
+            "*"
+          ]
+        },
+        {
+          "name": "python",
+          "args": [
+            "*"
+          ]
+        },
+        {
+          "name": "python3",
+          "args": [
+            "*"
+          ]
+        },
+        {
+          "name": "node",
+          "args": [
+            "*"
+          ]
+        },
+        {
+          "name": "rustc",
+          "args": [
+            "*"
+          ]
+        }
       ]
     },
     "fs": {
       "allowlist": [
-        { "path": "$HOME/**", "read": true, "write": true },
-        { "path": "$APPDATA/**", "read": true, "write": true },
-        { "path": "$LOCALAPPDATA/**", "read": true, "write": true },
-        { "path": "$TEMP/**", "read": true, "write": true },
-        { "path": "/etc/**", "read": true },
-        { "path": "/usr/**", "read": true },
-        { "path": "/opt/**", "read": true },
-        { "path": "/var/**", "read": true },
-        { "path": "/home/**", "read": true, "write": true },
-        { "path": "/root/**", "read": true, "write": true },
-        { "path": "C:/**", "read": true, "write": false },
-        { "path": "D:/**", "read": true, "write": true }
+        {
+          "path": "$HOME/**",
+          "read": true,
+          "write": true
+        },
+        {
+          "path": "$APPDATA/**",
+          "read": true,
+          "write": true
+        },
+        {
+          "path": "$LOCALAPPDATA/**",
+          "read": true,
+          "write": true
+        },
+        {
+          "path": "$TEMP/**",
+          "read": true,
+          "write": true
+        },
+        {
+          "path": "/etc/**",
+          "read": true
+        },
+        {
+          "path": "/usr/**",
+          "read": true
+        },
+        {
+          "path": "/opt/**",
+          "read": true
+        },
+        {
+          "path": "/var/**",
+          "read": true
+        },
+        {
+          "path": "/home/**",
+          "read": true,
+          "write": true
+        },
+        {
+          "path": "/root/**",
+          "read": true,
+          "write": true
+        },
+        {
+          "path": "C:/**",
+          "read": true,
+          "write": false
+        },
+        {
+          "path": "D:/**",
+          "read": true,
+          "write": true
+        }
       ]
     },
     "dialog": {
@@ -195,10 +335,22 @@
     },
     "store": {
       "allowlist": [
-        { "name": "mks-settings", "path": "settings.json" },
-        { "name": "mks-ssh-hosts", "path": "ssh-hosts.json" },
-        { "name": "mks-terminal-history", "path": "terminal-history.json" },
-        { "name": "mks-browser-data", "path": "browser-data.json" }
+        {
+          "name": "mks-settings",
+          "path": "settings.json"
+        },
+        {
+          "name": "mks-ssh-hosts",
+          "path": "ssh-hosts.json"
+        },
+        {
+          "name": "mks-terminal-history",
+          "path": "terminal-history.json"
+        },
+        {
+          "name": "mks-browser-data",
+          "path": "browser-data.json"
+        }
       ]
     },
     "http": {
@@ -244,17 +396,14 @@
         "installerIcon": "icons/icon.ico",
         "uninstallerIcon": "icons/icon.ico",
         "installMode": "perMachine",
-        "allowElevation": true,
-        "oneClick": false,
-        "perMachine": true,
-        "createDesktopShortcut": true,
-        "createStartMenuShortcut": true,
-        "shortcutName": "MKS Ultimate WebOS",
-        "runAfterInstall": true,
-        "licenseFile": "resources/nsis/LICENSE.txt",
         "displayLanguageSelector": true,
-        "languages": ["Spanish", "English"],
-        "include": "resources/nsis/installer.nsh"
+        "languages": [
+          "Spanish",
+          "English"
+        ],
+        "startMenuFolder": "MKS Ultimate WebOS",
+        "minimumWebview2Version": "0.1.0",
+        "installerHooks": "resources/nsis/installer.nsh"
       },
       "webviewInstallMode": {
         "type": "downloadBootstrapper",
@@ -288,7 +437,6 @@
         ],
         "section": "utils",
         "priority": "optional",
-        "maintainer": "MKS <maikel@mks.local>",
         "desktopTemplate": "resources/linux/mks-ultimate-webos.desktop"
       },
       "rpm": {
@@ -311,32 +459,39 @@
           "curl",
           "wget"
         ],
-        "license": "MIT OR Apache-2.0",
-        "vendor": "MKS Desktop",
         "desktopTemplate": "resources/linux/mks-ultimate-webos.desktop"
       },
-      "snap": {
-        "confinement": "classic",
-        "plugs": [
-          "home",
-          "network",
-          "network-bind",
-          "ssh-keys",
-          "mount-observe",
-          "system-observe",
-          "process-control"
-        ]
+      "pacman": {
+        "pkgname": "mks-ultimate-webos",
+        "pkgrel": "1",
+        "maintainer": "MKS Desktop <maikel@mks.local>",
+        "depends": [
+          "webkit2gtk4.1",
+          "libayatana-appindicator-gtk3",
+          "librsvg2",
+          "openssl",
+          "openssh-clients",
+          "git"
+        ],
+        "optdepends": [
+          "docker: Contenedores Docker",
+          "kubectl: Orquestación Kubernetes",
+          "code: Editor Visual Studio Code",
+          "nodejs: Runtime Node.js",
+          "python: Intérprete Python",
+          "rust: Toolchain Rust",
+          "cargo: Gestor de paquetes Rust",
+          "curl: Transferencias HTTP",
+          "wget: Descargas HTTP"
+        ],
+        "desktopTemplate": "resources/linux/mks-ultimate-webos.desktop"
       }
     },
-    "macos": {
+    "macOS": {
       "frameworks": [],
       "minimumSystemVersion": "10.15",
       "entitlements": "resources/macos/entitlements.plist",
-      "infoPlist": {
-        "NSHighResolutionCapable": true,
-        "NSSupportsAutomaticGraphicsSwitching": true,
-        "LSApplicationCategoryType": "public.app-category.developer-tools"
-      }
+      "infoPlist": "resources/macos/Info.plist"
     }
   }
 }

@@ -116,11 +116,7 @@ async fn terminal_write(
     session_id: String,
     data: String,
 ) -> Result<(), String> {
-    state
-        .terminal_manager
-        .write_to_session(&session_id, data)
-        .await
-        .map_err(|e| e.to_string())
+    state.terminal_manager.write_to_session(&session_id, data).await.map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -130,24 +126,18 @@ async fn terminal_resize(
     cols: u16,
     rows: u16,
 ) -> Result<(), String> {
-    state
-        .terminal_manager
-        .resize_session(&session_id, cols, rows)
-        .await
-        .map_err(|e| e.to_string())
+    state.terminal_manager.resize_session(&session_id, cols, rows).await.map_err(|e| e.to_string())
 }
 
 #[tauri::command]
 async fn terminal_close(state: State<'_, AppState>, session_id: String) -> Result<(), String> {
-    state
-        .terminal_manager
-        .close_session(&session_id)
-        .await
-        .map_err(|e| e.to_string())
+    state.terminal_manager.close_session(&session_id).await.map_err(|e| e.to_string())
 }
 
 #[tauri::command]
-async fn terminal_list_sessions(state: State<'_, AppState>) -> Result<Vec<TerminalSession>, String> {
+async fn terminal_list_sessions(
+    state: State<'_, AppState>,
+) -> Result<Vec<TerminalSession>, String> {
     Ok(state.terminal_manager.list_sessions().await)
 }
 
@@ -188,38 +178,22 @@ async fn ssh_add_host(
         key_passphrase,
         ..Default::default()
     };
-    state
-        .ssh_manager
-        .add_host(config)
-        .await
-        .map_err(|e| e.to_string())
+    state.ssh_manager.add_host(config).await.map_err(|e| e.to_string())
 }
 
 #[tauri::command]
 async fn ssh_remove_host(state: State<'_, AppState>, host_id: String) -> Result<(), String> {
-    state
-        .ssh_manager
-        .remove_host(&host_id)
-        .await
-        .map_err(|e| e.to_string())
+    state.ssh_manager.remove_host(&host_id).await.map_err(|e| e.to_string())
 }
 
 #[tauri::command]
 async fn ssh_connect(state: State<'_, AppState>, host_id: String) -> Result<String, String> {
-    state
-        .ssh_manager
-        .connect(&host_id)
-        .await
-        .map_err(|e| e.to_string())
+    state.ssh_manager.connect(&host_id).await.map_err(|e| e.to_string())
 }
 
 #[tauri::command]
 async fn ssh_disconnect(state: State<'_, AppState>, session_id: String) -> Result<(), String> {
-    state
-        .ssh_manager
-        .disconnect(&session_id)
-        .await
-        .map_err(|e| e.to_string())
+    state.ssh_manager.disconnect(&session_id).await.map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -228,11 +202,7 @@ async fn ssh_exec_command(
     session_id: String,
     command: String,
 ) -> Result<(String, String, i32), String> {
-    state
-        .ssh_manager
-        .exec_command(&session_id, &command)
-        .await
-        .map_err(|e| e.to_string())
+    state.ssh_manager.exec_command(&session_id, &command).await.map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -241,11 +211,7 @@ async fn ssh_sftp_list(
     session_id: String,
     path: String,
 ) -> Result<Vec<SftpFile>, String> {
-    state
-        .ssh_manager
-        .sftp_list(&session_id, &path)
-        .await
-        .map_err(|e| e.to_string())
+    state.ssh_manager.sftp_list(&session_id, &path).await.map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -254,11 +220,7 @@ async fn ssh_sftp_read(
     session_id: String,
     path: String,
 ) -> Result<Vec<u8>, String> {
-    state
-        .ssh_manager
-        .sftp_read(&session_id, &path)
-        .await
-        .map_err(|e| e.to_string())
+    state.ssh_manager.sftp_read(&session_id, &path).await.map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -268,11 +230,7 @@ async fn ssh_sftp_write(
     path: String,
     data: Vec<u8>,
 ) -> Result<(), String> {
-    state
-        .ssh_manager
-        .sftp_write(&session_id, &path, data)
-        .await
-        .map_err(|e| e.to_string())
+    state.ssh_manager.sftp_write(&session_id, &path, data).await.map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -325,11 +283,7 @@ async fn ssh_test_connection(
         key_passphrase,
         ..Default::default()
     };
-    state
-        .ssh_manager
-        .test_connection(&config)
-        .await
-        .map_err(|e| e.to_string())
+    state.ssh_manager.test_connection(&config).await.map_err(|e| e.to_string())
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -337,12 +291,11 @@ async fn ssh_test_connection(
 // ─────────────────────────────────────────────────────────────────────────────
 
 #[tauri::command]
-async fn scan_system_tools(state: State<'_, AppState>, deep: Option<bool>) -> Result<ScanResult, String> {
-    state
-        .tool_scanner
-        .scan(deep.unwrap_or(false))
-        .await
-        .map_err(|e| e.to_string())
+async fn scan_system_tools(
+    state: State<'_, AppState>,
+    deep: Option<bool>,
+) -> Result<ScanResult, String> {
+    state.tool_scanner.scan(deep.unwrap_or(false)).await.map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -359,11 +312,7 @@ async fn launch_tool(
     tool_name: String,
     args: Vec<String>,
 ) -> Result<u32, String> {
-    state
-        .tool_scanner
-        .launch_tool(&tool_name, args)
-        .await
-        .map_err(|e| e.to_string())
+    state.tool_scanner.launch_tool(&tool_name, args).await.map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -371,11 +320,7 @@ async fn install_tool(
     state: State<'_, AppState>,
     tool_name: String,
 ) -> Result<InstallProgress, String> {
-    state
-        .installer_manager
-        .install_tool(&tool_name)
-        .await
-        .map_err(|e| e.to_string())
+    state.installer_manager.install_tool(&tool_name).await.map_err(|e| e.to_string())
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -398,11 +343,7 @@ async fn fs_write_file(
     path: String,
     data: Vec<u8>,
 ) -> Result<(), String> {
-    state
-        .fs_manager
-        .write_file(&path, data)
-        .await
-        .map_err(|e| e.to_string())
+    state.fs_manager.write_file(&path, data).await.map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -416,11 +357,7 @@ async fn fs_remove(
     path: String,
     recursive: bool,
 ) -> Result<(), String> {
-    state
-        .fs_manager
-        .remove(&path, recursive)
-        .await
-        .map_err(|e| e.to_string())
+    state.fs_manager.remove(&path, recursive).await.map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -430,18 +367,11 @@ async fn fs_copy(state: State<'_, AppState>, from: String, to: String) -> Result
 
 #[tauri::command]
 async fn fs_move(state: State<'_, AppState>, from: String, to: String) -> Result<(), String> {
-    state
-        .fs_manager
-        .move_path(&from, &to)
-        .await
-        .map_err(|e| e.to_string())
+    state.fs_manager.move_path(&from, &to).await.map_err(|e| e.to_string())
 }
 
 #[tauri::command]
-async fn fs_metadata(
-    state: State<'_, AppState>,
-    path: String,
-) -> Result<FileMetadata, String> {
+async fn fs_metadata(state: State<'_, AppState>, path: String) -> Result<FileMetadata, String> {
     state.fs_manager.metadata(&path).await.map_err(|e| e.to_string())
 }
 
@@ -451,11 +381,7 @@ async fn fs_search(
     root: String,
     pattern: String,
 ) -> Result<Vec<FileEntry>, String> {
-    state
-        .fs_manager
-        .search(&root, &pattern)
-        .await
-        .map_err(|e| e.to_string())
+    state.fs_manager.search(&root, &pattern).await.map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -489,20 +415,12 @@ async fn browser_create_tab(
     window: Window,
     url: Option<String>,
 ) -> Result<String, String> {
-    state
-        .browser_manager
-        .create_tab(window, url)
-        .await
-        .map_err(|e| e.to_string())
+    state.browser_manager.create_tab(window, url).await.map_err(|e| e.to_string())
 }
 
 #[tauri::command]
 async fn browser_close_tab(state: State<'_, AppState>, tab_id: String) -> Result<(), String> {
-    state
-        .browser_manager
-        .close_tab(&tab_id)
-        .await
-        .map_err(|e| e.to_string())
+    state.browser_manager.close_tab(&tab_id).await.map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -511,11 +429,7 @@ async fn browser_navigate(
     tab_id: String,
     url: String,
 ) -> Result<(), String> {
-    state
-        .browser_manager
-        .navigate(&tab_id, &url)
-        .await
-        .map_err(|e| e.to_string())
+    state.browser_manager.navigate(&tab_id, &url).await.map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -532,9 +446,7 @@ async fn browser_clear_history(state: State<'_, AppState>) -> Result<(), String>
 }
 
 #[tauri::command]
-async fn browser_get_bookmarks(
-    state: State<'_, AppState>,
-) -> Result<Vec<BrowserBookmark>, String> {
+async fn browser_get_bookmarks(state: State<'_, AppState>) -> Result<Vec<BrowserBookmark>, String> {
     Ok(state.browser_manager.get_bookmarks().await)
 }
 
@@ -544,11 +456,7 @@ async fn browser_add_bookmark(
     title: String,
     url: String,
 ) -> Result<(), String> {
-    state
-        .browser_manager
-        .add_bookmark(title, url)
-        .await
-        .map_err(|e| e.to_string())
+    state.browser_manager.add_bookmark(title, url).await.map_err(|e| e.to_string())
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -650,7 +558,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_notification::init())
-        .plugin(tauri_plugin_global_shortcut::init())
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_store::Builder::new().build())
         .plugin(tauri_plugin_http::init())
@@ -661,22 +569,63 @@ pub fn run() {
 
             // Cargar configuración persistida
             let config = handle.state::<AppState>().config.clone();
+            let app_handle = handle.clone();
             tauri::async_runtime::spawn(async move {
-                if let Ok(mut cfg) = AppConfig::load_from_store(&handle).await {
+                if let Ok(cfg) = AppConfig::load_from_store(&app_handle).await {
                     *config.lock().await = cfg;
                 }
             });
 
-            // Atajos globales
-            if let Ok(global_shortcut) = handle.global_shortcut() {
-                let _ = global_shortcut.register("Ctrl+Alt+T", || {
-                    // handled por el frontend
-                });
-                let _ = global_shortcut.register("Ctrl+Alt+B", || {
-                    // handled por el frontend
-                });
+            // ── Menú de la bandeja del sistema ───────────────────────────────
+            use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
+            use tauri::tray::TrayIconBuilder;
+
+            let show_item = MenuItem::with_id(handle, "show", "Mostrar MKS Desktop", true, None::<&str>)?;
+            let terminal_item = MenuItem::with_id(handle, "terminal", "Nueva Terminal", true, None::<&str>)?;
+            let browser_item = MenuItem::with_id(handle, "browser", "Navegador", true, None::<&str>)?;
+            let settings_item = MenuItem::with_id(handle, "settings", "Ajustes", true, None::<&str>)?;
+            let sep1 = PredefinedMenuItem::separator(handle)?;
+            let sep2 = PredefinedMenuItem::separator(handle)?;
+            let quit_item = MenuItem::with_id(handle, "quit", "Salir", true, None::<&str>)?;
+
+            let menu = Menu::with_items(
+                handle,
+                &[
+                    &show_item,
+                    &terminal_item,
+                    &browser_item,
+                    &sep1,
+                    &settings_item,
+                    &sep2,
+                    &quit_item,
+                ],
+            )?;
+
+            if let Some(tray) = app.tray_by_id("main") {
+                tray.set_menu(Some(menu))?;
+            } else {
+                TrayIconBuilder::with_id("main")
+                    .icon(handle.default_window_icon().cloned().unwrap())
+                    .menu(&menu)
+                    .build(app)?;
             }
 
+            // ── Atajos globales ───────────────────────────────────────────────
+            use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
+
+            let global_shortcut = handle.global_shortcut();
+            let _ = global_shortcut.on_shortcut("Ctrl+Alt+T", |app, _sc, _state| {
+                if let Some(win) = app.get_webview_window("terminal") {
+                    let _ = win.show();
+                    let _ = win.set_focus();
+                }
+            });
+            let _ = global_shortcut.on_shortcut("Ctrl+Alt+B", |app, _sc, _state| {
+                if let Some(win) = app.get_webview_window("browser") {
+                    let _ = win.show();
+                    let _ = win.set_focus();
+                }
+            });
             // Mostrar ventana principal
             if let Some(main_window) = handle.get_webview_window("main") {
                 let _ = main_window.show();

@@ -11,8 +11,8 @@ use chrono::{DateTime, Local};
 use serde::{Deserialize, Serialize};
 use tauri::async_runtime::{self, Mutex as AsyncMutex};
 use tokio::process::Command as TokioCommand;
-use which::which;
 use walkdir::WalkDir;
+use which::which;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ToolInfo {
@@ -109,7 +109,7 @@ impl ToolScanner {
     pub fn new() -> Self {
         let mut known_tools = HashMap::new();
         Self::populate_known_tools(&mut known_tools);
-        
+
         Self {
             known_tools: Arc::new(AsyncMutex::new(known_tools)),
             cache: Arc::new(AsyncMutex::new(None)),
@@ -188,14 +188,19 @@ impl ToolScanner {
                     m.insert("ubuntu".to_string(), "snap install powershell --classic".to_string());
                     m.insert("arch".to_string(), "pacman -S powershell".to_string());
                     m.insert("fedora".to_string(), "dnf install powershell".to_string());
-                    m.insert("windows".to_string(), "winget install Microsoft.PowerShell".to_string());
+                    m.insert(
+                        "windows".to_string(),
+                        "winget install Microsoft.PowerShell".to_string(),
+                    );
                     m
                 },
                 capabilities: vec![ToolCapability::Cli, ToolCapability::Api],
-                path_hints: vec!["/usr/bin/pwsh".to_string(), "C:\\Program Files\\PowerShell\\7\\pwsh.exe".to_string()],
+                path_hints: vec![
+                    "/usr/bin/pwsh".to_string(),
+                    "C:\\Program Files\\PowerShell\\7\\pwsh.exe".to_string(),
+                ],
                 required_for: vec![],
             },
-
             // Editors
             ToolDefinition {
                 name: "code".to_string(),
@@ -209,11 +214,23 @@ impl ToolScanner {
                     m.insert("ubuntu".to_string(), "snap install code --classic".to_string());
                     m.insert("arch".to_string(), "pacman -S code".to_string());
                     m.insert("fedora".to_string(), "dnf install code".to_string());
-                    m.insert("windows".to_string(), "winget install Microsoft.VisualStudioCode".to_string());
+                    m.insert(
+                        "windows".to_string(),
+                        "winget install Microsoft.VisualStudioCode".to_string(),
+                    );
                     m
                 },
-                capabilities: vec![ToolCapability::Gui, ToolCapability::LanguageServer, ToolCapability::Debugger, ToolCapability::Formatter],
-                path_hints: vec!["/usr/bin/code".to_string(), "C:\\Users\\*\\AppData\\Local\\Programs\\Microsoft VS Code\\Code.exe".to_string()],
+                capabilities: vec![
+                    ToolCapability::Gui,
+                    ToolCapability::LanguageServer,
+                    ToolCapability::Debugger,
+                    ToolCapability::Formatter,
+                ],
+                path_hints: vec![
+                    "/usr/bin/code".to_string(),
+                    "C:\\Users\\*\\AppData\\Local\\Programs\\Microsoft VS Code\\Code.exe"
+                        .to_string(),
+                ],
                 required_for: vec![],
             },
             ToolDefinition {
@@ -254,7 +271,6 @@ impl ToolScanner {
                 path_hints: vec!["/usr/bin/nvim".to_string()],
                 required_for: vec![],
             },
-
             // Version Control
             ToolDefinition {
                 name: "git".to_string(),
@@ -272,7 +288,10 @@ impl ToolScanner {
                     m
                 },
                 capabilities: vec![ToolCapability::Cli, ToolCapability::Gui],
-                path_hints: vec!["/usr/bin/git".to_string(), "C:\\Program Files\\Git\\bin\\git.exe".to_string()],
+                path_hints: vec![
+                    "/usr/bin/git".to_string(),
+                    "C:\\Program Files\\Git\\bin\\git.exe".to_string(),
+                ],
                 required_for: vec![],
             },
             ToolDefinition {
@@ -294,7 +313,6 @@ impl ToolScanner {
                 path_hints: vec!["/usr/bin/gh".to_string()],
                 required_for: vec!["git".to_string()],
             },
-
             // Containers
             ToolDefinition {
                 name: "docker".to_string(),
@@ -305,14 +323,27 @@ impl ToolScanner {
                 version_args: vec!["--version".to_string()],
                 install_commands: {
                     let mut m = HashMap::new();
-                    m.insert("ubuntu".to_string(), "curl -fsSL https://get.docker.com | sh".to_string());
+                    m.insert(
+                        "ubuntu".to_string(),
+                        "curl -fsSL https://get.docker.com | sh".to_string(),
+                    );
                     m.insert("arch".to_string(), "pacman -S docker".to_string());
                     m.insert("fedora".to_string(), "dnf install docker".to_string());
-                    m.insert("windows".to_string(), "winget install Docker.DockerDesktop".to_string());
+                    m.insert(
+                        "windows".to_string(),
+                        "winget install Docker.DockerDesktop".to_string(),
+                    );
                     m
                 },
-                capabilities: vec![ToolCapability::Cli, ToolCapability::Daemon, ToolCapability::Api],
-                path_hints: vec!["/usr/bin/docker".to_string(), "C:\\Program Files\\Docker\\Docker\\resources\\bin\\docker.exe".to_string()],
+                capabilities: vec![
+                    ToolCapability::Cli,
+                    ToolCapability::Daemon,
+                    ToolCapability::Api,
+                ],
+                path_hints: vec![
+                    "/usr/bin/docker".to_string(),
+                    "C:\\Program Files\\Docker\\Docker\\resources\\bin\\docker.exe".to_string(),
+                ],
                 required_for: vec![],
             },
             ToolDefinition {
@@ -330,7 +361,10 @@ impl ToolScanner {
                     m
                 },
                 capabilities: vec![ToolCapability::Cli],
-                path_hints: vec!["/usr/bin/docker-compose".to_string(), "/usr/libexec/docker/cli-plugins/docker-compose".to_string()],
+                path_hints: vec![
+                    "/usr/bin/docker-compose".to_string(),
+                    "/usr/libexec/docker/cli-plugins/docker-compose".to_string(),
+                ],
                 required_for: vec!["docker".to_string()],
             },
             ToolDefinition {
@@ -351,7 +385,6 @@ impl ToolScanner {
                 path_hints: vec!["/usr/bin/podman".to_string()],
                 required_for: vec![],
             },
-
             // Orchestration
             ToolDefinition {
                 name: "kubectl".to_string(),
@@ -365,11 +398,17 @@ impl ToolScanner {
                     m.insert("ubuntu".to_string(), "snap install kubectl --classic".to_string());
                     m.insert("arch".to_string(), "pacman -S kubectl".to_string());
                     m.insert("fedora".to_string(), "dnf install kubectl".to_string());
-                    m.insert("windows".to_string(), "winget install Kubernetes.kubectl".to_string());
+                    m.insert(
+                        "windows".to_string(),
+                        "winget install Kubernetes.kubectl".to_string(),
+                    );
                     m
                 },
                 capabilities: vec![ToolCapability::Cli, ToolCapability::Api],
-                path_hints: vec!["/usr/bin/kubectl".to_string(), "C:\\Program Files\\kubectl\\kubectl.exe".to_string()],
+                path_hints: vec![
+                    "/usr/bin/kubectl".to_string(),
+                    "C:\\Program Files\\kubectl\\kubectl.exe".to_string(),
+                ],
                 required_for: vec![],
             },
             ToolDefinition {
@@ -391,7 +430,6 @@ impl ToolScanner {
                 path_hints: vec!["/usr/bin/helm".to_string()],
                 required_for: vec!["kubectl".to_string()],
             },
-
             // Languages
             ToolDefinition {
                 name: "node".to_string(),
@@ -408,8 +446,15 @@ impl ToolScanner {
                     m.insert("windows".to_string(), "winget install OpenJS.NodeJS.LTS".to_string());
                     m
                 },
-                capabilities: vec![ToolCapability::Cli, ToolCapability::PackageManager, ToolCapability::Debugger],
-                path_hints: vec!["/usr/bin/node".to_string(), "C:\\Program Files\\nodejs\\node.exe".to_string()],
+                capabilities: vec![
+                    ToolCapability::Cli,
+                    ToolCapability::PackageManager,
+                    ToolCapability::Debugger,
+                ],
+                path_hints: vec![
+                    "/usr/bin/node".to_string(),
+                    "C:\\Program Files\\nodejs\\node.exe".to_string(),
+                ],
                 required_for: vec![],
             },
             ToolDefinition {
@@ -453,11 +498,23 @@ impl ToolScanner {
                     m.insert("ubuntu".to_string(), "apt install python3 python3-pip".to_string());
                     m.insert("arch".to_string(), "pacman -S python python-pip".to_string());
                     m.insert("fedora".to_string(), "dnf install python3 python3-pip".to_string());
-                    m.insert("windows".to_string(), "winget install Python.Python.3.12".to_string());
+                    m.insert(
+                        "windows".to_string(),
+                        "winget install Python.Python.3.12".to_string(),
+                    );
                     m
                 },
-                capabilities: vec![ToolCapability::Cli, ToolCapability::PackageManager, ToolCapability::Debugger, ToolCapability::LanguageServer],
-                path_hints: vec!["/usr/bin/python3".to_string(), "C:\\Users\\*\\AppData\\Local\\Programs\\Python\\Python312\\python.exe".to_string()],
+                capabilities: vec![
+                    ToolCapability::Cli,
+                    ToolCapability::PackageManager,
+                    ToolCapability::Debugger,
+                    ToolCapability::LanguageServer,
+                ],
+                path_hints: vec![
+                    "/usr/bin/python3".to_string(),
+                    "C:\\Users\\*\\AppData\\Local\\Programs\\Python\\Python312\\python.exe"
+                        .to_string(),
+                ],
                 required_for: vec![],
             },
             ToolDefinition {
@@ -469,15 +526,26 @@ impl ToolScanner {
                 version_args: vec!["--version".to_string()],
                 install_commands: {
                     let mut m = HashMap::new();
-                    m.insert("all".to_string(), "curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh".to_string());
+                    m.insert(
+                        "all".to_string(),
+                        "curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh"
+                            .to_string(),
+                    );
                     m.insert("ubuntu".to_string(), "apt install rustc cargo".to_string());
                     m.insert("arch".to_string(), "pacman -S rust".to_string());
                     m.insert("fedora".to_string(), "dnf install rust".to_string());
                     m.insert("windows".to_string(), "winget install Rustlang.Rust".to_string());
                     m
                 },
-                capabilities: vec![ToolCapability::Cli, ToolCapability::BuildSystem, ToolCapability::LanguageServer],
-                path_hints: vec!["/usr/bin/rustc".to_string(), "C:\\Users\\*\\.cargo\\bin\\rustc.exe".to_string()],
+                capabilities: vec![
+                    ToolCapability::Cli,
+                    ToolCapability::BuildSystem,
+                    ToolCapability::LanguageServer,
+                ],
+                path_hints: vec![
+                    "/usr/bin/rustc".to_string(),
+                    "C:\\Users\\*\\.cargo\\bin\\rustc.exe".to_string(),
+                ],
                 required_for: vec![],
             },
             ToolDefinition {
@@ -489,7 +557,10 @@ impl ToolScanner {
                 version_args: vec!["--version".to_string()],
                 install_commands: HashMap::new(),
                 capabilities: vec![ToolCapability::BuildSystem, ToolCapability::PackageManager],
-                path_hints: vec!["/usr/bin/cargo".to_string(), "C:\\Users\\*\\.cargo\\bin\\cargo.exe".to_string()],
+                path_hints: vec![
+                    "/usr/bin/cargo".to_string(),
+                    "C:\\Users\\*\\.cargo\\bin\\cargo.exe".to_string(),
+                ],
                 required_for: vec!["rustc".to_string()],
             },
             ToolDefinition {
@@ -507,8 +578,15 @@ impl ToolScanner {
                     m.insert("windows".to_string(), "winget install GoLang.Go".to_string());
                     m
                 },
-                capabilities: vec![ToolCapability::Cli, ToolCapability::BuildSystem, ToolCapability::LanguageServer],
-                path_hints: vec!["/usr/bin/go".to_string(), "C:\\Program Files\\Go\\bin\\go.exe".to_string()],
+                capabilities: vec![
+                    ToolCapability::Cli,
+                    ToolCapability::BuildSystem,
+                    ToolCapability::LanguageServer,
+                ],
+                path_hints: vec![
+                    "/usr/bin/go".to_string(),
+                    "C:\\Program Files\\Go\\bin\\go.exe".to_string(),
+                ],
                 required_for: vec![],
             },
             ToolDefinition {
@@ -526,11 +604,17 @@ impl ToolScanner {
                     m.insert("windows".to_string(), "winget install Oracle.JDK.21".to_string());
                     m
                 },
-                capabilities: vec![ToolCapability::Cli, ToolCapability::Daemon, ToolCapability::Debugger],
-                path_hints: vec!["/usr/bin/java".to_string(), "C:\\Program Files\\Java\\jdk-21\\bin\\java.exe".to_string()],
+                capabilities: vec![
+                    ToolCapability::Cli,
+                    ToolCapability::Daemon,
+                    ToolCapability::Debugger,
+                ],
+                path_hints: vec![
+                    "/usr/bin/java".to_string(),
+                    "C:\\Program Files\\Java\\jdk-21\\bin\\java.exe".to_string(),
+                ],
                 required_for: vec![],
             },
-
             // Build Tools
             ToolDefinition {
                 name: "make".to_string(),
@@ -570,7 +654,6 @@ impl ToolScanner {
                 path_hints: vec!["/usr/bin/cmake".to_string()],
                 required_for: vec![],
             },
-
             // Databases
             ToolDefinition {
                 name: "psql".to_string(),
@@ -584,7 +667,10 @@ impl ToolScanner {
                     m.insert("ubuntu".to_string(), "apt install postgresql-client".to_string());
                     m.insert("arch".to_string(), "pacman -S postgresql".to_string());
                     m.insert("fedora".to_string(), "dnf install postgresql".to_string());
-                    m.insert("windows".to_string(), "winget install PostgreSQL.PostgreSQL".to_string());
+                    m.insert(
+                        "windows".to_string(),
+                        "winget install PostgreSQL.PostgreSQL".to_string(),
+                    );
                     m
                 },
                 capabilities: vec![ToolCapability::Cli],
@@ -628,7 +714,6 @@ impl ToolScanner {
                 path_hints: vec!["/usr/bin/redis-cli".to_string()],
                 required_for: vec![],
             },
-
             // Cloud
             ToolDefinition {
                 name: "aws".to_string(),
@@ -656,8 +741,14 @@ impl ToolScanner {
                 version_args: vec!["--version".to_string()],
                 install_commands: {
                     let mut m = HashMap::new();
-                    m.insert("ubuntu".to_string(), "curl -sL https://aka.ms/InstallAzureCLIDeb | sudo bash".to_string());
-                    m.insert("windows".to_string(), "winget install Microsoft.AzureCLI".to_string());
+                    m.insert(
+                        "ubuntu".to_string(),
+                        "curl -sL https://aka.ms/InstallAzureCLIDeb | sudo bash".to_string(),
+                    );
+                    m.insert(
+                        "windows".to_string(),
+                        "winget install Microsoft.AzureCLI".to_string(),
+                    );
                     m
                 },
                 capabilities: vec![ToolCapability::Cli, ToolCapability::Api],
@@ -681,7 +772,6 @@ impl ToolScanner {
                 path_hints: vec!["/usr/bin/gcloud".to_string()],
                 required_for: vec![],
             },
-
             // Monitoring
             ToolDefinition {
                 name: "htop".to_string(),
@@ -747,11 +837,14 @@ impl ToolScanner {
                     m.insert("ubuntu".to_string(), "snap install grafana".to_string());
                     m
                 },
-                capabilities: vec![ToolCapability::Daemon, ToolCapability::Gui, ToolCapability::Api],
+                capabilities: vec![
+                    ToolCapability::Daemon,
+                    ToolCapability::Gui,
+                    ToolCapability::Api,
+                ],
                 path_hints: vec!["/usr/bin/grafana".to_string()],
                 required_for: vec![],
             },
-
             // Network
             ToolDefinition {
                 name: "curl".to_string(),
@@ -807,7 +900,10 @@ impl ToolScanner {
                     m
                 },
                 capabilities: vec![ToolCapability::Cli, ToolCapability::Daemon],
-                path_hints: vec!["/usr/bin/ssh".to_string(), "C:\\Windows\\System32\\OpenSSH\\ssh.exe".to_string()],
+                path_hints: vec![
+                    "/usr/bin/ssh".to_string(),
+                    "C:\\Windows\\System32\\OpenSSH\\ssh.exe".to_string(),
+                ],
                 required_for: vec![],
             },
             ToolDefinition {
@@ -829,7 +925,6 @@ impl ToolScanner {
                 path_hints: vec!["/usr/bin/rsync".to_string()],
                 required_for: vec![],
             },
-
             // Security
             ToolDefinition {
                 name: "gpg".to_string(),
@@ -869,7 +964,6 @@ impl ToolScanner {
                 path_hints: vec!["/usr/bin/age".to_string()],
                 required_for: vec![],
             },
-
             // Virtualization
             ToolDefinition {
                 name: "vboxmanage".to_string(),
@@ -886,8 +980,15 @@ impl ToolScanner {
                     m.insert("windows".to_string(), "winget install Oracle.VirtualBox".to_string());
                     m
                 },
-                capabilities: vec![ToolCapability::Cli, ToolCapability::Gui, ToolCapability::Daemon],
-                path_hints: vec!["/usr/bin/vboxmanage".to_string(), "C:\\Program Files\\Oracle\\VirtualBox\\VBoxManage.exe".to_string()],
+                capabilities: vec![
+                    ToolCapability::Cli,
+                    ToolCapability::Gui,
+                    ToolCapability::Daemon,
+                ],
+                path_hints: vec![
+                    "/usr/bin/vboxmanage".to_string(),
+                    "C:\\Program Files\\Oracle\\VirtualBox\\VBoxManage.exe".to_string(),
+                ],
                 required_for: vec![],
             },
             ToolDefinition {
@@ -899,16 +1000,22 @@ impl ToolScanner {
                 version_args: vec!["--version".to_string()],
                 install_commands: {
                     let mut m = HashMap::new();
-                    m.insert("ubuntu".to_string(), "apt install libvirt-clients qemu-kvm".to_string());
+                    m.insert(
+                        "ubuntu".to_string(),
+                        "apt install libvirt-clients qemu-kvm".to_string(),
+                    );
                     m.insert("arch".to_string(), "pacman -S libvirt qemu".to_string());
                     m.insert("fedora".to_string(), "dnf install libvirt qemu".to_string());
                     m
                 },
-                capabilities: vec![ToolCapability::Cli, ToolCapability::Daemon, ToolCapability::Api],
+                capabilities: vec![
+                    ToolCapability::Cli,
+                    ToolCapability::Daemon,
+                    ToolCapability::Api,
+                ],
                 path_hints: vec!["/usr/bin/virsh".to_string()],
                 required_for: vec![],
             },
-
             // Desktop
             ToolDefinition {
                 name: "flatpak".to_string(),
@@ -940,11 +1047,14 @@ impl ToolScanner {
                     m.insert("ubuntu".to_string(), "apt install snapd".to_string());
                     m
                 },
-                capabilities: vec![ToolCapability::Cli, ToolCapability::PackageManager, ToolCapability::Daemon],
+                capabilities: vec![
+                    ToolCapability::Cli,
+                    ToolCapability::PackageManager,
+                    ToolCapability::Daemon,
+                ],
                 path_hints: vec!["/usr/bin/snap".to_string()],
                 required_for: vec![],
             },
-
             // Utilities
             ToolDefinition {
                 name: "jq".to_string(),
@@ -1015,7 +1125,10 @@ impl ToolScanner {
                     m.insert("ubuntu".to_string(), "apt install ripgrep".to_string());
                     m.insert("arch".to_string(), "pacman -S ripgrep".to_string());
                     m.insert("fedora".to_string(), "dnf install ripgrep".to_string());
-                    m.insert("windows".to_string(), "winget install BurntSushi.ripgrep".to_string());
+                    m.insert(
+                        "windows".to_string(),
+                        "winget install BurntSushi.ripgrep".to_string(),
+                    );
                     m
                 },
                 capabilities: vec![ToolCapability::Cli],
@@ -1091,7 +1204,10 @@ impl ToolScanner {
                     m.insert("ubuntu".to_string(), "apt install zoxide".to_string());
                     m.insert("arch".to_string(), "pacman -S zoxide".to_string());
                     m.insert("fedora".to_string(), "dnf install zoxide".to_string());
-                    m.insert("windows".to_string(), "winget install ajeetdsouza.zoxide".to_string());
+                    m.insert(
+                        "windows".to_string(),
+                        "winget install ajeetdsouza.zoxide".to_string(),
+                    );
                     m
                 },
                 capabilities: vec![ToolCapability::Cli],
@@ -1169,7 +1285,9 @@ impl ToolScanner {
         for hint in &def.path_hints {
             let expanded = Self::expand_path(hint);
             if expanded.exists() {
-                let version = Self::get_version(expanded.to_str().unwrap_or(&def.name), &def.version_args).await;
+                let version =
+                    Self::get_version(expanded.to_str().unwrap_or(&def.name), &def.version_args)
+                        .await;
                 return (true, Some(expanded), version);
             }
         }
@@ -1178,7 +1296,8 @@ impl ToolScanner {
         let common_paths = Self::get_common_paths(&def.name);
         for path in common_paths {
             if path.exists() {
-                let version = Self::get_version(path.to_str().unwrap_or(&def.name), &def.version_args).await;
+                let version =
+                    Self::get_version(path.to_str().unwrap_or(&def.name), &def.version_args).await;
                 return (true, Some(path), version);
             }
         }
@@ -1191,17 +1310,15 @@ impl ToolScanner {
     }
 
     async fn get_version(name: &str, args: &[String]) -> Option<String> {
-        let output = TokioCommand::new(name)
-            .args(args)
-            .output()
-            .await
-            .ok()?;
-        
+        let output = TokioCommand::new(name).args(args).output().await.ok()?;
+
         if output.status.success() {
             let stdout = String::from_utf8_lossy(&output.stdout);
             // Extract first line with version-like pattern
             for line in stdout.lines() {
-                if line.chars().any(|c| c.is_ascii_digit()) && (line.contains('.') || line.contains('v')) {
+                if line.chars().any(|c| c.is_ascii_digit())
+                    && (line.contains('.') || line.contains('v'))
+                {
                     return Some(line.trim().to_string());
                 }
             }
@@ -1212,7 +1329,8 @@ impl ToolScanner {
     }
 
     fn expand_path(path: &str) -> PathBuf {
-        let path = path.replace("$HOME", &std::env::var("HOME").unwrap_or_default())
+        let path = path
+            .replace("$HOME", &std::env::var("HOME").unwrap_or_default())
             .replace("$USERPROFILE", &std::env::var("USERPROFILE").unwrap_or_default())
             .replace("%USERPROFILE%", &std::env::var("USERPROFILE").unwrap_or_default())
             .replace("~", &std::env::var("HOME").unwrap_or_default());
@@ -1244,73 +1362,100 @@ impl ToolScanner {
 
     fn get_install_command(def: &ToolDefinition) -> Option<String> {
         let os = Self::detect_os();
-        def.install_commands.get(&os)
-            .or_else(|| def.install_commands.get("all"))
-            .cloned()
+        def.install_commands.get(&os).or_else(|| def.install_commands.get("all")).cloned()
     }
 
     fn detect_os() -> String {
-        #[cfg(target_os = "windows")] return "windows".to_string();
-        #[cfg(target_os = "linux")] {
+        #[cfg(target_os = "windows")]
+        return "windows".to_string();
+        #[cfg(target_os = "linux")]
+        {
             // Try to detect distro
             if Path::new("/etc/os-release").exists() {
                 if let Ok(content) = std::fs::read_to_string("/etc/os-release") {
-                    if content.contains("ubuntu") || content.contains("debian") { return "ubuntu".to_string(); }
-                    if content.contains("arch") { return "arch".to_string(); }
-                    if content.contains("fedora") { return "fedora".to_string(); }
+                    if content.contains("ubuntu") || content.contains("debian") {
+                        return "ubuntu".to_string();
+                    }
+                    if content.contains("arch") {
+                        return "arch".to_string();
+                    }
+                    if content.contains("fedora") {
+                        return "fedora".to_string();
+                    }
                 }
             }
             "linux".to_string()
         }
-        #[cfg(target_os = "macos")] return "macos".to_string();
+        #[cfg(target_os = "macos")]
+        return "macos".to_string();
     }
 
     async fn deep_scan() -> Vec<ToolInfo> {
         let mut extra = Vec::new();
-        
+
         // Scan common binary directories
-        let dirs = vec![
-            "/usr/bin",
-            "/usr/local/bin",
-            "/opt",
-            "/snap/bin",
-            "/var/lib/flatpak/exports/bin",
-        ];
+        #[cfg(not(target_os = "windows"))]
+        let dirs =
+            vec!["/usr/bin", "/usr/local/bin", "/opt", "/snap/bin", "/var/lib/flatpak/exports/bin"];
 
         #[cfg(target_os = "windows")]
-        let dirs = vec![
-            "C:\\Program Files",
-            "C:\\Program Files (x86)",
-            "C:\\Windows\\System32",
-        ];
+        let dirs = vec!["C:\\Program Files", "C:\\Program Files (x86)", "C:\\Windows\\System32"];
 
         for dir in dirs {
-            if let Ok(entries) = WalkDir::new(dir).max_depth(3).into_iter().filter_map(|e| e.ok()).collect::<Vec<_>>() {
-                for entry in entries {
-                    if entry.file_type().is_file() {
-                        #[cfg(not(target_os = "windows"))]
-                        {
-                            use std::os::unix::fs::PermissionsExt;
-                            if entry.metadata().map(|m| m.permissions().mode() & 0o111 != 0).unwrap_or(false) {
-                                if let Some(name) = entry.file_name().to_str() {
-                                    if Self::is_interesting_binary(name) {
-                                        extra.push(ToolInfo {
-                                            name: name.to_string(),
-                                            display_name: name.to_string(),
-                                            category: ToolCategory::Other,
-                                            version: None,
-                                            path: Some(entry.path().to_path_buf()),
-                                            description: format!("Found in {}", dir),
-                                            homepage: None,
-                                            install_command: None,
-                                            detected_at: Local::now(),
-                                            is_installed: true,
-                                            is_available: false,
-                                            capabilities: vec![ToolCapability::Cli],
-                                        });
-                                    }
-                                }
+            let walker = WalkDir::new(dir).max_depth(3).into_iter().filter_map(|e| e.ok());
+            for entry in walker {
+                if !entry.file_type().is_file() {
+                    continue;
+                }
+
+                #[cfg(not(target_os = "windows"))]
+                {
+                    use std::os::unix::fs::PermissionsExt;
+                    let executable = entry
+                        .metadata()
+                        .map(|m| m.permissions().mode() & 0o111 != 0)
+                        .unwrap_or(false);
+
+                    if executable {
+                        if let Some(name) = entry.file_name().to_str() {
+                            if Self::is_interesting_binary(name) {
+                                extra.push(ToolInfo {
+                                    name: name.to_string(),
+                                    display_name: name.to_string(),
+                                    category: ToolCategory::Other,
+                                    version: None,
+                                    path: Some(entry.path().to_path_buf()),
+                                    description: format!("Found in {dir}"),
+                                    homepage: None,
+                                    install_command: None,
+                                    detected_at: Local::now(),
+                                    is_installed: true,
+                                    is_available: false,
+                                    capabilities: vec![ToolCapability::Cli],
+                                });
                             }
+                        }
+                    }
+                }
+
+                #[cfg(target_os = "windows")]
+                {
+                    if let Some(name) = entry.file_name().to_str() {
+                        if Self::is_interesting_binary(name) {
+                            extra.push(ToolInfo {
+                                name: name.to_string(),
+                                display_name: name.to_string(),
+                                category: ToolCategory::Other,
+                                version: None,
+                                path: Some(entry.path().to_path_buf()),
+                                description: format!("Found in {dir}"),
+                                homepage: None,
+                                install_command: None,
+                                detected_at: Local::now(),
+                                is_installed: true,
+                                is_available: false,
+                                capabilities: vec![ToolCapability::Cli],
+                            });
                         }
                     }
                 }
@@ -1322,11 +1467,34 @@ impl ToolScanner {
 
     fn is_interesting_binary(name: &str) -> bool {
         let interesting = [
-            "docker", "kubectl", "helm", "terraform", "ansible", "vagrant",
-            "node", "npm", "python", "java", "go", "rustc", "cargo",
-            "code", "vim", "nvim", "emacs", "git", "gh", "hg",
-            "htop", "btop", "prometheus", "grafana",
-            "aws", "az", "gcloud", "terraform",
+            "docker",
+            "kubectl",
+            "helm",
+            "terraform",
+            "ansible",
+            "vagrant",
+            "node",
+            "npm",
+            "python",
+            "java",
+            "go",
+            "rustc",
+            "cargo",
+            "code",
+            "vim",
+            "nvim",
+            "emacs",
+            "git",
+            "gh",
+            "hg",
+            "htop",
+            "btop",
+            "prometheus",
+            "grafana",
+            "aws",
+            "az",
+            "gcloud",
+            "terraform",
         ];
         interesting.iter().any(|&i| name.contains(i))
     }
@@ -1337,12 +1505,12 @@ impl ToolScanner {
             *by_category.entry(tool.category.clone()).or_insert(0) += 1;
         }
 
-        let missing_recommended = vec![
-            "git", "docker", "node", "python3", "code", "htop", "jq", "fzf"
-        ].into_iter()
-            .filter(|name| !tools.iter().any(|t| t.name == *name && t.is_installed))
-            .map(|s| s.to_string())
-            .collect();
+        let missing_recommended =
+            vec!["git", "docker", "node", "python3", "code", "htop", "jq", "fzf"]
+                .into_iter()
+                .filter(|name| !tools.iter().any(|t| t.name == *name && t.is_installed))
+                .map(|s| s.to_string())
+                .collect();
 
         ScanSummary {
             total_tools: tools.len(),
@@ -1362,11 +1530,13 @@ impl ToolScanner {
     }
 
     pub async fn launch_tool(&self, tool_name: &str, args: Vec<String>) -> Result<u32> {
-        let tool = self.get_tool(tool_name).await
+        let tool = self
+            .get_tool(tool_name)
+            .await
             .ok_or_else(|| anyhow::anyhow!("Tool not found: {}", tool_name))?;
-        
+
         let path = tool.path.ok_or_else(|| anyhow::anyhow!("Tool path not known"))?;
-        
+
         let mut cmd = TokioCommand::new(&path);
         cmd.args(&args);
         let child = cmd.spawn()?;
