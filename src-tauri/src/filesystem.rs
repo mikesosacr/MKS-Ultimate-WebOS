@@ -478,13 +478,12 @@ pub fn list_drives() -> Vec<String> {
                 let mut parts = line.split_whitespace();
                 let _device = parts.next();
                 if let Some(mount) = parts.next() {
-                    if mount.starts_with("/media/")
+                    if (mount.starts_with("/media/")
                         || mount.starts_with("/mnt/")
-                        || mount.starts_with("/run/media/")
+                        || mount.starts_with("/run/media/"))
+                        && !mounts.contains(&mount.to_string())
                     {
-                        if !mounts.contains(&mount.to_string()) {
-                            mounts.push(mount.to_string());
-                        }
+                        mounts.push(mount.to_string());
                     }
                 }
             }
