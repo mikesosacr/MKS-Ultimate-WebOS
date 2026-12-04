@@ -194,8 +194,7 @@ jobs:
             file \
             desktop-file-utils \
             fuse \
-            rpm \
-            rpm-build
+            rpm
 
       - name: Install appimagetool
         run: |
