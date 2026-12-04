@@ -2,12 +2,11 @@
 
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::time::SystemTime;
 
 use anyhow::{Context, Result};
 use chrono::{DateTime, Local};
 use serde::{Deserialize, Serialize};
-use tauri::async_runtime::{self, Mutex as AsyncMutex};
+use tauri::async_runtime::Mutex as AsyncMutex;
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
 use uuid::Uuid;
 
@@ -54,6 +53,12 @@ pub struct BrowserManager {
     next_window_id: Arc<AsyncMutex<u32>>,
 }
 
+impl Default for BrowserManager {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl BrowserManager {
     pub fn new() -> Self {
         Self {
@@ -69,7 +74,7 @@ impl BrowserManager {
         self.app_handle = Some(handle);
     }
 
-    pub async fn create_tab(&self, window: tauri::Window, url: Option<String>) -> Result<String> {
+    pub async fn create_tab(&self, _window: tauri::Window, url: Option<String>) -> Result<String> {
         let tab_id = Uuid::new_v4().to_string();
         let target_url = url.unwrap_or_else(|| "https://www.google.com".to_string());
         let window_id = {
@@ -145,11 +150,11 @@ impl BrowserManager {
 
             if let Some(handle) = &self.app_handle {
                 if let Some(webview) = handle.get_webview_window(&tab.window_label) {
-                    let _ = webview.eval(&format!("window.location.href = '{}';", url));
+                    let _ = webview.eval(format!("window.location.href = '{}';", url));
                 }
             }
 
-            self.add_to_history(tab_id, url, &tab.title).await;
+            self.add_to_history(tab_id, url, tab.title.as_str()).await;
         }
         Ok(())
     }
@@ -190,6 +195,7 @@ impl BrowserManager {
         Ok(())
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub async fn update_tab_state(
         &self,
         tab_id: &str,
@@ -249,7 +255,7 @@ impl BrowserManager {
         Ok(())
     }
 
-    async fn add_to_history(&self, tab_id: &str, url: &str, title: &str) {
+    async fn add_to_history(&self, _tab_id: &str, url: &str, title: &str) {
         let mut history = self.history.lock().await;
 
         // Check if already exists
@@ -326,17 +332,17 @@ impl BrowserManager {
 
     pub async fn create_bookmark_folder(
         &self,
-        name: String,
-        parent: Option<String>,
+        _name: String,
+        _parent: Option<String>,
     ) -> Result<String> {
         let folder_id = Uuid::new_v4().to_string();
         // Implementation for folder hierarchy
         Ok(folder_id)
     }
 
-    pub async fn import_bookmarks(&self, html: String) -> Result<usize> {
+    pub async fn import_bookmarks(&self, _html: String) -> Result<usize> {
         // Parse HTML bookmarks file
-        let mut count = 0;
+        let count = 0;
         // ... parsing logic
         Ok(count)
     }

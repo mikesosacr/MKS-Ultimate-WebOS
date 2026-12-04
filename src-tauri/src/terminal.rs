@@ -2,15 +2,13 @@
 
 use std::collections::HashMap;
 use std::io::Read;
-use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
 
 use anyhow::{Context, Result};
 use portable_pty::{native_pty_system, Child, CommandBuilder, PtySize};
 use serde::{Deserialize, Serialize};
 use tauri::async_runtime::{self, Mutex as AsyncMutex};
-use tauri::{AppHandle, Emitter, Manager, Window};
+use tauri::{AppHandle, Emitter, Window};
 use tokio::sync::mpsc;
 use uuid::Uuid;
 
@@ -87,6 +85,12 @@ pub struct TerminalManager {
     app_handle: Option<AppHandle>,
 }
 
+impl Default for TerminalManager {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl TerminalManager {
     pub fn new() -> Self {
         Self {
@@ -109,8 +113,8 @@ impl TerminalManager {
         rows: Option<u16>,
     ) -> Result<String> {
         let session_id = Uuid::new_v4().to_string();
-        let shell = shell.unwrap_or_else(|| Self::default_shell());
-        let cwd = cwd.unwrap_or_else(|| Self::default_cwd());
+        let shell = shell.unwrap_or_else(Self::default_shell);
+        let cwd = cwd.unwrap_or_else(Self::default_cwd);
         let cols = cols.unwrap_or(120);
         let rows = rows.unwrap_or(30);
 
@@ -124,7 +128,7 @@ impl TerminalManager {
         cmd.env("PS1", "\\[$\\e[1;32m\\]\\u@\\h\\[$\\e[m\\] \\[$\\e[1;34m\\]\\w\\[$\\e[m\\] \\[$\\e[1;36m\\]\\$\\[$\\e[m\\] ");
 
         let pair = pty_system.openpty(size).context("Failed to open PTY")?;
-        let mut child = pair.slave.spawn_command(cmd).context("Failed to spawn shell")?;
+        let child = pair.slave.spawn_command(cmd).context("Failed to spawn shell")?;
 
         // Guardamos el master para poder redimensionar la terminal más adelante.
         let master: Arc<Mutex<Option<Box<dyn portable_pty::MasterPty + Send>>>> =

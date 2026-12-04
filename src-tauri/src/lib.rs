@@ -13,7 +13,6 @@ pub mod terminal;
 
 use std::sync::Arc;
 
-use serde::{Deserialize, Serialize};
 use tauri::async_runtime::Mutex as AsyncMutex;
 use tauri::{Manager, State, Window};
 
@@ -156,6 +155,7 @@ async fn ssh_list_hosts(state: State<'_, AppState>) -> Result<Vec<SshHost>, Stri
 }
 
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 async fn ssh_add_host(
     state: State<'_, AppState>,
     name: String,
@@ -262,6 +262,7 @@ async fn ssh_sftp_upload(
 }
 
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 async fn ssh_test_connection(
     state: State<'_, AppState>,
     host: String,
@@ -615,7 +616,7 @@ pub fn run() {
             }
 
             // ── Atajos globales ───────────────────────────────────────────────
-            use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
+            use tauri_plugin_global_shortcut::GlobalShortcutExt;
 
             let global_shortcut = handle.global_shortcut();
             let _ = global_shortcut.on_shortcut("Ctrl+Alt+T", |app, _sc, _state| {

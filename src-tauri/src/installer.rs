@@ -1,17 +1,12 @@
 //! Installer Manager - Creates native installers for Windows, Linux, macOS
 
-use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::Arc;
 
 use anyhow::{Context, Result};
 use chrono::{DateTime, Local};
 use serde::{Deserialize, Serialize};
-use tauri::async_runtime::{self, Mutex as AsyncMutex};
 use tokio::fs;
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use uuid::Uuid;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct InstallTarget {
@@ -52,6 +47,12 @@ pub struct InstallProgress {
 
 pub struct InstallerManager {
     progress_tx: Option<tokio::sync::mpsc::UnboundedSender<InstallProgress>>,
+}
+
+impl Default for InstallerManager {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl InstallerManager {
@@ -540,11 +541,11 @@ FunctionEnd
     fn detect_os() -> String {
         #[cfg(target_os = "windows")]
         {
-            return "windows".to_string();
+            "windows".to_string()
         }
         #[cfg(target_os = "macos")]
         {
-            return "macos".to_string();
+            "macos".to_string()
         }
         #[cfg(target_os = "linux")]
         {
@@ -898,10 +899,10 @@ StartupNotify=true
         Ok(output_file.to_string_lossy().to_string())
     }
 
-    async fn create_rpm(&self, target: &InstallTarget, output_path: &Path) -> Result<String> {
+    async fn create_rpm(&self, target: &InstallTarget, _output_path: &Path) -> Result<String> {
         // Similar to DEB but with RPM structure
         // For brevity, creating a simplified version
-        let spec_content = format!(
+        let _spec_content = format!(
             r#"Name:           {name}
 Version:        {version}
 Release:        1%{{?dist}}
@@ -1170,9 +1171,9 @@ parts:
 
     pub async fn deploy_to_vps(
         &self,
-        ssh_session_id: &str,
-        remote_path: &str,
-        install_script: &str,
+        _ssh_session_id: &str,
+        _remote_path: &str,
+        _install_script: &str,
     ) -> Result<()> {
         self.emit_progress("deploying", 0.2, "Conectando a VPS...").await;
 
@@ -1187,8 +1188,7 @@ parts:
 
     fn copy_dir_recursive(&self, from: &Path, to: &Path) -> Result<()> {
         std::fs::create_dir_all(to)?;
-        let mut entries = std::fs::read_dir(from)?;
-        while let Some(entry) = entries.next() {
+        for entry in std::fs::read_dir(from)? {
             let entry = entry?;
             let src = entry.path();
             let dst = to.join(entry.file_name());

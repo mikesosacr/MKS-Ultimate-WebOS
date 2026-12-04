@@ -1,15 +1,13 @@
 //! System Tool Scanner - Detects available tools on the host system
 
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::Duration;
 
-use anyhow::{Context, Result};
+use anyhow::Result;
 use chrono::{DateTime, Local};
 use serde::{Deserialize, Serialize};
-use tauri::async_runtime::{self, Mutex as AsyncMutex};
+use tauri::async_runtime::Mutex as AsyncMutex;
 use tokio::process::Command as TokioCommand;
 use walkdir::WalkDir;
 use which::which;
@@ -102,7 +100,12 @@ struct ToolDefinition {
     install_commands: HashMap<String, String>, // OS -> command
     capabilities: Vec<ToolCapability>,
     path_hints: Vec<String>,
-    required_for: Vec<String>,
+}
+
+impl Default for ToolScanner {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl ToolScanner {
@@ -136,7 +139,6 @@ impl ToolScanner {
                 },
                 capabilities: vec![ToolCapability::Cli, ToolCapability::LanguageServer],
                 path_hints: vec!["/bin/bash".to_string(), "/usr/bin/bash".to_string()],
-                required_for: vec![],
             },
             ToolDefinition {
                 name: "zsh".to_string(),
@@ -155,7 +157,6 @@ impl ToolScanner {
                 },
                 capabilities: vec![ToolCapability::Cli],
                 path_hints: vec!["/bin/zsh".to_string(), "/usr/bin/zsh".to_string()],
-                required_for: vec![],
             },
             ToolDefinition {
                 name: "fish".to_string(),
@@ -174,7 +175,6 @@ impl ToolScanner {
                 },
                 capabilities: vec![ToolCapability::Cli],
                 path_hints: vec!["/usr/bin/fish".to_string()],
-                required_for: vec![],
             },
             ToolDefinition {
                 name: "powershell".to_string(),
@@ -199,7 +199,6 @@ impl ToolScanner {
                     "/usr/bin/pwsh".to_string(),
                     "C:\\Program Files\\PowerShell\\7\\pwsh.exe".to_string(),
                 ],
-                required_for: vec![],
             },
             // Editors
             ToolDefinition {
@@ -231,7 +230,6 @@ impl ToolScanner {
                     "C:\\Users\\*\\AppData\\Local\\Programs\\Microsoft VS Code\\Code.exe"
                         .to_string(),
                 ],
-                required_for: vec![],
             },
             ToolDefinition {
                 name: "vim".to_string(),
@@ -250,7 +248,6 @@ impl ToolScanner {
                 },
                 capabilities: vec![ToolCapability::Cli],
                 path_hints: vec!["/usr/bin/vim".to_string()],
-                required_for: vec![],
             },
             ToolDefinition {
                 name: "nvim".to_string(),
@@ -269,7 +266,6 @@ impl ToolScanner {
                 },
                 capabilities: vec![ToolCapability::Cli, ToolCapability::LanguageServer],
                 path_hints: vec!["/usr/bin/nvim".to_string()],
-                required_for: vec![],
             },
             // Version Control
             ToolDefinition {
@@ -292,7 +288,6 @@ impl ToolScanner {
                     "/usr/bin/git".to_string(),
                     "C:\\Program Files\\Git\\bin\\git.exe".to_string(),
                 ],
-                required_for: vec![],
             },
             ToolDefinition {
                 name: "gh".to_string(),
@@ -311,7 +306,6 @@ impl ToolScanner {
                 },
                 capabilities: vec![ToolCapability::Cli, ToolCapability::Api],
                 path_hints: vec!["/usr/bin/gh".to_string()],
-                required_for: vec!["git".to_string()],
             },
             // Containers
             ToolDefinition {
@@ -344,7 +338,6 @@ impl ToolScanner {
                     "/usr/bin/docker".to_string(),
                     "C:\\Program Files\\Docker\\Docker\\resources\\bin\\docker.exe".to_string(),
                 ],
-                required_for: vec![],
             },
             ToolDefinition {
                 name: "docker-compose".to_string(),
@@ -365,7 +358,6 @@ impl ToolScanner {
                     "/usr/bin/docker-compose".to_string(),
                     "/usr/libexec/docker/cli-plugins/docker-compose".to_string(),
                 ],
-                required_for: vec!["docker".to_string()],
             },
             ToolDefinition {
                 name: "podman".to_string(),
@@ -383,7 +375,6 @@ impl ToolScanner {
                 },
                 capabilities: vec![ToolCapability::Cli, ToolCapability::Daemon],
                 path_hints: vec!["/usr/bin/podman".to_string()],
-                required_for: vec![],
             },
             // Orchestration
             ToolDefinition {
@@ -409,7 +400,6 @@ impl ToolScanner {
                     "/usr/bin/kubectl".to_string(),
                     "C:\\Program Files\\kubectl\\kubectl.exe".to_string(),
                 ],
-                required_for: vec![],
             },
             ToolDefinition {
                 name: "helm".to_string(),
@@ -428,7 +418,6 @@ impl ToolScanner {
                 },
                 capabilities: vec![ToolCapability::Cli],
                 path_hints: vec!["/usr/bin/helm".to_string()],
-                required_for: vec!["kubectl".to_string()],
             },
             // Languages
             ToolDefinition {
@@ -455,7 +444,6 @@ impl ToolScanner {
                     "/usr/bin/node".to_string(),
                     "C:\\Program Files\\nodejs\\node.exe".to_string(),
                 ],
-                required_for: vec![],
             },
             ToolDefinition {
                 name: "npm".to_string(),
@@ -467,7 +455,6 @@ impl ToolScanner {
                 install_commands: HashMap::new(),
                 capabilities: vec![ToolCapability::PackageManager],
                 path_hints: vec!["/usr/bin/npm".to_string()],
-                required_for: vec!["node".to_string()],
             },
             ToolDefinition {
                 name: "pnpm".to_string(),
@@ -484,7 +471,6 @@ impl ToolScanner {
                 },
                 capabilities: vec![ToolCapability::PackageManager],
                 path_hints: vec!["/usr/bin/pnpm".to_string()],
-                required_for: vec!["node".to_string()],
             },
             ToolDefinition {
                 name: "python3".to_string(),
@@ -515,7 +501,6 @@ impl ToolScanner {
                     "C:\\Users\\*\\AppData\\Local\\Programs\\Python\\Python312\\python.exe"
                         .to_string(),
                 ],
-                required_for: vec![],
             },
             ToolDefinition {
                 name: "rustc".to_string(),
@@ -546,7 +531,6 @@ impl ToolScanner {
                     "/usr/bin/rustc".to_string(),
                     "C:\\Users\\*\\.cargo\\bin\\rustc.exe".to_string(),
                 ],
-                required_for: vec![],
             },
             ToolDefinition {
                 name: "cargo".to_string(),
@@ -561,7 +545,6 @@ impl ToolScanner {
                     "/usr/bin/cargo".to_string(),
                     "C:\\Users\\*\\.cargo\\bin\\cargo.exe".to_string(),
                 ],
-                required_for: vec!["rustc".to_string()],
             },
             ToolDefinition {
                 name: "go".to_string(),
@@ -587,7 +570,6 @@ impl ToolScanner {
                     "/usr/bin/go".to_string(),
                     "C:\\Program Files\\Go\\bin\\go.exe".to_string(),
                 ],
-                required_for: vec![],
             },
             ToolDefinition {
                 name: "java".to_string(),
@@ -613,7 +595,6 @@ impl ToolScanner {
                     "/usr/bin/java".to_string(),
                     "C:\\Program Files\\Java\\jdk-21\\bin\\java.exe".to_string(),
                 ],
-                required_for: vec![],
             },
             // Build Tools
             ToolDefinition {
@@ -633,7 +614,6 @@ impl ToolScanner {
                 },
                 capabilities: vec![ToolCapability::BuildSystem],
                 path_hints: vec!["/usr/bin/make".to_string()],
-                required_for: vec![],
             },
             ToolDefinition {
                 name: "cmake".to_string(),
@@ -652,7 +632,6 @@ impl ToolScanner {
                 },
                 capabilities: vec![ToolCapability::BuildSystem],
                 path_hints: vec!["/usr/bin/cmake".to_string()],
-                required_for: vec![],
             },
             // Databases
             ToolDefinition {
@@ -675,7 +654,6 @@ impl ToolScanner {
                 },
                 capabilities: vec![ToolCapability::Cli],
                 path_hints: vec!["/usr/bin/psql".to_string()],
-                required_for: vec![],
             },
             ToolDefinition {
                 name: "mysql".to_string(),
@@ -694,7 +672,6 @@ impl ToolScanner {
                 },
                 capabilities: vec![ToolCapability::Cli],
                 path_hints: vec!["/usr/bin/mysql".to_string()],
-                required_for: vec![],
             },
             ToolDefinition {
                 name: "redis-cli".to_string(),
@@ -712,7 +689,6 @@ impl ToolScanner {
                 },
                 capabilities: vec![ToolCapability::Cli],
                 path_hints: vec!["/usr/bin/redis-cli".to_string()],
-                required_for: vec![],
             },
             // Cloud
             ToolDefinition {
@@ -730,7 +706,6 @@ impl ToolScanner {
                 },
                 capabilities: vec![ToolCapability::Cli, ToolCapability::Api],
                 path_hints: vec!["/usr/local/bin/aws".to_string()],
-                required_for: vec![],
             },
             ToolDefinition {
                 name: "az".to_string(),
@@ -753,7 +728,6 @@ impl ToolScanner {
                 },
                 capabilities: vec![ToolCapability::Cli, ToolCapability::Api],
                 path_hints: vec!["/usr/bin/az".to_string()],
-                required_for: vec![],
             },
             ToolDefinition {
                 name: "gcloud".to_string(),
@@ -770,7 +744,6 @@ impl ToolScanner {
                 },
                 capabilities: vec![ToolCapability::Cli, ToolCapability::Api],
                 path_hints: vec!["/usr/bin/gcloud".to_string()],
-                required_for: vec![],
             },
             // Monitoring
             ToolDefinition {
@@ -789,7 +762,6 @@ impl ToolScanner {
                 },
                 capabilities: vec![ToolCapability::Cli, ToolCapability::Gui],
                 path_hints: vec!["/usr/bin/htop".to_string()],
-                required_for: vec![],
             },
             ToolDefinition {
                 name: "btop".to_string(),
@@ -807,7 +779,6 @@ impl ToolScanner {
                 },
                 capabilities: vec![ToolCapability::Cli, ToolCapability::Gui],
                 path_hints: vec!["/usr/bin/btop".to_string()],
-                required_for: vec![],
             },
             ToolDefinition {
                 name: "prometheus".to_string(),
@@ -823,7 +794,6 @@ impl ToolScanner {
                 },
                 capabilities: vec![ToolCapability::Daemon, ToolCapability::Api],
                 path_hints: vec!["/usr/bin/prometheus".to_string()],
-                required_for: vec![],
             },
             ToolDefinition {
                 name: "grafana".to_string(),
@@ -843,7 +813,6 @@ impl ToolScanner {
                     ToolCapability::Api,
                 ],
                 path_hints: vec!["/usr/bin/grafana".to_string()],
-                required_for: vec![],
             },
             // Network
             ToolDefinition {
@@ -863,7 +832,6 @@ impl ToolScanner {
                 },
                 capabilities: vec![ToolCapability::Cli],
                 path_hints: vec!["/usr/bin/curl".to_string()],
-                required_for: vec![],
             },
             ToolDefinition {
                 name: "wget".to_string(),
@@ -882,7 +850,6 @@ impl ToolScanner {
                 },
                 capabilities: vec![ToolCapability::Cli],
                 path_hints: vec!["/usr/bin/wget".to_string()],
-                required_for: vec![],
             },
             ToolDefinition {
                 name: "ssh".to_string(),
@@ -904,7 +871,6 @@ impl ToolScanner {
                     "/usr/bin/ssh".to_string(),
                     "C:\\Windows\\System32\\OpenSSH\\ssh.exe".to_string(),
                 ],
-                required_for: vec![],
             },
             ToolDefinition {
                 name: "rsync".to_string(),
@@ -923,7 +889,6 @@ impl ToolScanner {
                 },
                 capabilities: vec![ToolCapability::Cli],
                 path_hints: vec!["/usr/bin/rsync".to_string()],
-                required_for: vec![],
             },
             // Security
             ToolDefinition {
@@ -943,7 +908,6 @@ impl ToolScanner {
                 },
                 capabilities: vec![ToolCapability::Cli],
                 path_hints: vec!["/usr/bin/gpg".to_string()],
-                required_for: vec![],
             },
             ToolDefinition {
                 name: "age".to_string(),
@@ -962,7 +926,6 @@ impl ToolScanner {
                 },
                 capabilities: vec![ToolCapability::Cli],
                 path_hints: vec!["/usr/bin/age".to_string()],
-                required_for: vec![],
             },
             // Virtualization
             ToolDefinition {
@@ -989,7 +952,6 @@ impl ToolScanner {
                     "/usr/bin/vboxmanage".to_string(),
                     "C:\\Program Files\\Oracle\\VirtualBox\\VBoxManage.exe".to_string(),
                 ],
-                required_for: vec![],
             },
             ToolDefinition {
                 name: "virsh".to_string(),
@@ -1014,7 +976,6 @@ impl ToolScanner {
                     ToolCapability::Api,
                 ],
                 path_hints: vec!["/usr/bin/virsh".to_string()],
-                required_for: vec![],
             },
             // Desktop
             ToolDefinition {
@@ -1033,7 +994,6 @@ impl ToolScanner {
                 },
                 capabilities: vec![ToolCapability::Cli, ToolCapability::PackageManager],
                 path_hints: vec!["/usr/bin/flatpak".to_string()],
-                required_for: vec![],
             },
             ToolDefinition {
                 name: "snap".to_string(),
@@ -1053,7 +1013,6 @@ impl ToolScanner {
                     ToolCapability::Daemon,
                 ],
                 path_hints: vec!["/usr/bin/snap".to_string()],
-                required_for: vec![],
             },
             // Utilities
             ToolDefinition {
@@ -1073,7 +1032,6 @@ impl ToolScanner {
                 },
                 capabilities: vec![ToolCapability::Cli],
                 path_hints: vec!["/usr/bin/jq".to_string()],
-                required_for: vec![],
             },
             ToolDefinition {
                 name: "yq".to_string(),
@@ -1092,7 +1050,6 @@ impl ToolScanner {
                 },
                 capabilities: vec![ToolCapability::Cli],
                 path_hints: vec!["/usr/bin/yq".to_string()],
-                required_for: vec![],
             },
             ToolDefinition {
                 name: "fzf".to_string(),
@@ -1111,7 +1068,6 @@ impl ToolScanner {
                 },
                 capabilities: vec![ToolCapability::Cli],
                 path_hints: vec!["/usr/bin/fzf".to_string()],
-                required_for: vec![],
             },
             ToolDefinition {
                 name: "rg".to_string(),
@@ -1133,7 +1089,6 @@ impl ToolScanner {
                 },
                 capabilities: vec![ToolCapability::Cli],
                 path_hints: vec!["/usr/bin/rg".to_string()],
-                required_for: vec![],
             },
             ToolDefinition {
                 name: "fd".to_string(),
@@ -1152,7 +1107,6 @@ impl ToolScanner {
                 },
                 capabilities: vec![ToolCapability::Cli],
                 path_hints: vec!["/usr/bin/fd".to_string(), "/usr/bin/fdfind".to_string()],
-                required_for: vec![],
             },
             ToolDefinition {
                 name: "bat".to_string(),
@@ -1171,7 +1125,6 @@ impl ToolScanner {
                 },
                 capabilities: vec![ToolCapability::Cli],
                 path_hints: vec!["/usr/bin/bat".to_string(), "/usr/bin/batcat".to_string()],
-                required_for: vec![],
             },
             ToolDefinition {
                 name: "eza".to_string(),
@@ -1190,7 +1143,6 @@ impl ToolScanner {
                 },
                 capabilities: vec![ToolCapability::Cli],
                 path_hints: vec!["/usr/bin/eza".to_string()],
-                required_for: vec![],
             },
             ToolDefinition {
                 name: "zoxide".to_string(),
@@ -1212,7 +1164,6 @@ impl ToolScanner {
                 },
                 capabilities: vec![ToolCapability::Cli],
                 path_hints: vec!["/usr/bin/zoxide".to_string()],
-                required_for: vec![],
             },
         ];
 
@@ -1228,7 +1179,7 @@ impl ToolScanner {
         let mut categories: HashMap<ToolCategory, Vec<ToolInfo>> = HashMap::new();
 
         for (name, def) in known_tools.iter() {
-            let (is_installed, path, version) = Self::detect_tool(&def).await;
+            let (is_installed, path, version) = Self::detect_tool(def).await;
             let is_available = Self::is_in_path(name).await;
 
             let info = ToolInfo {
@@ -1239,7 +1190,7 @@ impl ToolScanner {
                 path,
                 description: def.description.clone(),
                 homepage: def.homepage.clone(),
-                install_command: Self::get_install_command(&def),
+                install_command: Self::get_install_command(def),
                 detected_at: Local::now(),
                 is_installed,
                 is_available,

@@ -148,7 +148,6 @@ impl client::Handler for SshClientHandler {
 type SshHandle = Handle<SshClientHandler>;
 
 struct ActiveSshSession {
-    session: SshSession,
     handle: Arc<Mutex<SshHandle>>,
     sftp: Arc<Mutex<Option<SftpSession>>>,
 }
@@ -156,6 +155,12 @@ struct ActiveSshSession {
 pub struct SshManager {
     hosts: Arc<Mutex<HashMap<String, SshHost>>>,
     sessions: Arc<Mutex<HashMap<String, ActiveSshSession>>>,
+}
+
+impl Default for SshManager {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl SshManager {
@@ -207,16 +212,7 @@ impl SshManager {
         match Self::establish_connection(host.config.clone()).await {
             Ok((handle, fingerprint)) => {
                 let session_id = Uuid::new_v4().to_string();
-                let session = SshSession {
-                    id: session_id.clone(),
-                    host_id: host_id.to_string(),
-                    status: SshSessionStatus::Active,
-                    created_at: Local::now(),
-                    last_activity: Local::now(),
-                };
-
                 let active = ActiveSshSession {
-                    session,
                     handle: Arc::new(Mutex::new(handle)),
                     sftp: Arc::new(Mutex::new(None)),
                 };
@@ -359,7 +355,7 @@ impl SshManager {
             guard.take();
         }
 
-        let mut handle = handle.lock().await;
+        let handle = handle.lock().await;
         let mut channel =
             handle.channel_open_session().await.context("No se pudo abrir el canal SSH")?;
 
@@ -380,7 +376,7 @@ impl SshManager {
                 ChannelMsg::ExitStatus { exit_status } => {
                     exit_code = exit_status as i32;
                 }
-                ChannelMsg::Close { .. } => break,
+                ChannelMsg::Close => break,
                 _ => {}
             }
         }
@@ -414,7 +410,7 @@ impl SshManager {
             *guard = None;
         }
 
-        let mut handle = handle.lock().await;
+        let handle = handle.lock().await;
         let channel =
             handle.channel_open_session().await.context("No se pudo abrir el canal para SFTP")?;
 
@@ -488,8 +484,8 @@ impl SshManager {
                             .map(|d| d.as_secs() as i64)
                             .unwrap_or(0);
                         DateTime::from_timestamp(secs, 0)
-                            .map(|d| d.with_timezone(&Local))
-                            .unwrap_or_else(|| Local::now())
+                            .map(DateTime::<Local>::from)
+                            .unwrap_or_else(Local::now)
                     })
                     .unwrap_or_else(|_| Local::now()),
                 accessed: meta
@@ -500,8 +496,8 @@ impl SshManager {
                             .map(|d| d.as_secs() as i64)
                             .unwrap_or(0);
                         DateTime::from_timestamp(secs, 0)
-                            .map(|d| d.with_timezone(&Local))
-                            .unwrap_or_else(|| Local::now())
+                            .map(DateTime::<Local>::from)
+                            .unwrap_or_else(Local::now)
                     })
                     .unwrap_or_else(|_| Local::now()),
             });
@@ -577,7 +573,7 @@ impl SshManager {
     pub async fn test_connection(&self, config: &SshHostConfig) -> Result<bool> {
         match Self::establish_connection(config.clone()).await {
             Ok((handle, _)) => {
-                let mut handle = handle;
+                let handle = handle;
                 let _ = handle.disconnect(Disconnect::ByApplication, "", "English").await;
                 Ok(true)
             }

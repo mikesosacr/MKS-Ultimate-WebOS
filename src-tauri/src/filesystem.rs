@@ -1,16 +1,11 @@
 //! Real File System Manager - Native file operations
 
-use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
-use std::time::SystemTime;
 
 use anyhow::{Context, Result};
 use chrono::{DateTime, Local};
 use serde::{Deserialize, Serialize};
-use tauri::async_runtime::{self, Mutex as AsyncMutex};
 use tokio::fs;
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use walkdir::WalkDir;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -45,9 +40,7 @@ pub struct FileMetadata {
     pub device: Option<u64>,
 }
 
-pub struct FileSystemManager {
-    watchers: Arc<AsyncMutex<HashMap<String, tokio::sync::broadcast::Sender<FileEvent>>>>,
-}
+pub struct FileSystemManager {}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FileEvent {
@@ -65,9 +58,15 @@ pub enum FileEventType {
     Renamed { from: String, to: String },
 }
 
+impl Default for FileSystemManager {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl FileSystemManager {
     pub fn new() -> Self {
-        Self { watchers: Arc::new(AsyncMutex::new(HashMap::new())) }
+        Self {}
     }
     pub async fn read_dir(&self, path: &str) -> Result<Vec<FileEntry>> {
         let path = PathBuf::from(path);
@@ -183,8 +182,7 @@ impl FileSystemManager {
     fn copy_dir_recursive(from: &Path, to: &Path) -> Result<()> {
         std::fs::create_dir_all(to).context("Failed to create target directory")?;
 
-        let mut entries = std::fs::read_dir(from).context("Failed to read source directory")?;
-        while let Some(entry) = entries.next() {
+        for entry in std::fs::read_dir(from).context("Failed to read source directory")? {
             let entry = entry.context("Failed to read directory entry")?;
             let src = entry.path();
             let dst = to.join(entry.file_name());
@@ -438,6 +436,7 @@ impl FileSystemManager {
         }
         #[cfg(target_os = "windows")]
         {
+            let _ = metadata;
             None
         }
     }
@@ -450,6 +449,7 @@ impl FileSystemManager {
         }
         #[cfg(target_os = "windows")]
         {
+            let _ = metadata;
             None
         }
     }

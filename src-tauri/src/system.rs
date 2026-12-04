@@ -178,7 +178,7 @@ impl SystemMonitor {
         };
         let networks = {
             let guard = self.networks.lock().await;
-            Self::get_network_stats(&self, &guard, delta).await
+            Self::get_network_stats(self, &guard, delta).await
         };
         let components = {
             let guard = self.components.lock().await;
@@ -327,8 +327,8 @@ impl SystemMonitor {
     fn get_process_list(system: &System) -> Vec<ProcessInfo> {
         let mut processes: Vec<ProcessInfo> = system
             .processes()
-            .iter()
-            .map(|(_, p)| {
+            .values()
+            .map(|p| {
                 let disk = p.disk_usage();
                 ProcessInfo {
                     pid: p.pid().as_u32(),
