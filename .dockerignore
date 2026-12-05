@@ -44,7 +44,6 @@ CONTRIBUTING.md
 SECURITY.md
 CODE_OF_CONDUCT.md
 
-# Lockfiles de otras plataformas
-package-lock.json
+# Lockfiles de otras plataformas (el de npm SÍ se necesita para npm ci en el Dockerfile)
 yarn.lock
 pnpm-lock.yaml
