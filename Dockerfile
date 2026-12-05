@@ -71,9 +71,11 @@ RUN mkdir -p /app/src-tauri/src \
 # Código real del backend
 COPY src-tauri/ ./src-tauri/
 
-# Compilar (release, optimizado, con deps runtime)
+# Compilar (release, optimizado). No usamos --locked porque el stage de
+# cache anterior genera un Cargo.lock provisional; el lock real está
+# commiteado y verificado por el job rust-check del CI.
 RUN cd /app/src-tauri \
-    && cargo build --release --locked \
+    && cargo build --release \
     && strip target/release/mks-ultimate-webos || true
 
 
