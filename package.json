@@ -1,6 +1,6 @@
 {
   "name": "mks-ultimate-webos",
-  "version": "1.0.0-beta.1",
+  "version": "1.0.0",
   "private": true,
   "description": "MKS Ultimate WebOS — Aero Glass + Fluent + Zorin 18.1 Native Desktop Environment",
   "type": "module",
