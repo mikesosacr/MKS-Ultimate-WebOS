@@ -318,7 +318,6 @@ git push origin feature/nueva-funcionalidad
 - [ ] Sincronización de configuración (cloud/local)
 
 ### v1.2 (Q2 2025)
-- [ ] Contenedores Docker/Podman UI integrada
 - [ ] Kubernetes dashboard (kubectl + helm)
 - [ ] Gestor de paquetes unificado (flatpak, snap, winget, scoop, brew)
 - [ ] Acceso remoto (RDP, VNC, SPICE)

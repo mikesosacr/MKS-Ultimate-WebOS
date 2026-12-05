@@ -160,22 +160,6 @@ export APPLE_PASSWORD="contraseña-de-app-específica"
 npm run tauri:build -- --target aarch64-apple-darwin
 ```
 
----
-
-## 🐳 Docker (Linux)
-
-```bash
-docker build -t mks-ultimate-webos:latest .
-
-docker run --rm -it \
-  -e DISPLAY=$DISPLAY \
-  -v /tmp/.X11-unix:/tmp/.X11-unix \
-  -v $HOME/.config/mks-ultimate-webos:/root/.config/mks-ultimate-webos \
-  --network host \
-  mks-ultimate-webos:latest
-```
-
----
 
 ## ❓ Resolución de problemas
 
