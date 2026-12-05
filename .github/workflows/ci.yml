@@ -484,6 +484,10 @@ jobs:
     runs-on: ubuntu-latest
     needs: build-linux
     if: github.event_name == 'release' && github.event.action == 'published'
+    # No bloqueante: GHCR devuelve 403 en el primer push si el paquete público
+    # aún no existe en la cuenta. Se crea manualmente la primera vez desde
+    # github.com/mikesosacr/MKS-Ultimate-WebOS/packages y luego el push funciona.
+    continue-on-error: true
     permissions:
       contents: read
       packages: write
