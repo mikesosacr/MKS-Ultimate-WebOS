@@ -507,8 +507,8 @@ jobs:
           push: true
           platforms: linux/amd64
           tags: |
-            ghcr.io/${{ github.repository }}/mks-ultimate-webos:latest
-            ghcr.io/${{ github.repository }}/mks-ultimate-webos:${{ github.ref_name }}
+            ghcr.io/${{ github.repository_owner }}/mks-ultimate-webos:latest
+            ghcr.io/${{ github.repository_owner }}/mks-ultimate-webos:${{ github.ref_name }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -538,7 +538,7 @@ jobs:
           find artifacts -type f \( \
             -name "*.AppImage" -o -name "*.deb" -o -name "*.rpm" -o -name "*.snap" -o \
             -name "*.exe" -o -name "*.msi" -o -name "*.dmg" -o -name "*.pkg" \
-          \) -exec cp {} release-assets/ \;
+          \) ! -name "linuxdeploy*" -exec cp {} release-assets/ \;
 
       - name: Generate checksums
         run: |
